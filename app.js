@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '1.0';
+const VERSION = '1.1';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -295,7 +295,12 @@ app.addEventListener('click', (e) => {
 
 /* ---------------- installeren ---------------- */
 let installEvt = null;
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; const b = $('#install'); if (b) b.hidden = false; });
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); installEvt = e;
+  const b = $('#install'); if (b) b.hidden = false;
+  const c = $('#installcard'); if (c) { c.hidden = false; $('#installbtn').hidden = false; $('#installtxt').textContent = 'Dan staat Uil gewoon tussen je apps, zonder website eromheen.'; }
+});
+window.addEventListener('appinstalled', () => { const c = $('#installcard'); if (c) c.hidden = true; });
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
@@ -337,6 +342,11 @@ const SCREENS = {
         <button class="btn ghost" id="install" hidden>📲 Installeren</button>
         <button class="icon-btn" data-go="settings" aria-label="Instellingen">⚙️</button>
       </div>
+      <div class="card row" id="installcard" hidden style="margin-bottom:16px;background:#fff8dd;border:3px solid #ffc53d">
+        <span style="font-size:36px">📲</span>
+        <div style="flex:1;min-width:180px"><b style="font-size:19px">Installeer Tafelheld als app</b><div class="muted" id="installtxt">Dan staat Uil gewoon tussen je apps, zonder website eromheen.</div></div>
+        <button class="btn green" id="installbtn">Installeren</button>
+      </div>
       <div class="hero">
         <div class="mascot"><img src="icons/icon-192.png" alt="Uil"></div>
         <div><h1>${greet} ${esc(S.name)}!</h1><p class="muted" style="margin:.3em 0 0;font-size:19px">Wat gaan we vandaag doen?</p></div>
@@ -351,6 +361,19 @@ const SCREENS = {
       </div>
       <p class="center muted" style="font-size:13px;margin-top:24px">Tafelheld versie ${VERSION}</p>`;
     if (installEvt) $('#install').hidden = false;
+    // Grote installatiekaart: alleen in de browser (niet als de app al geïnstalleerd is).
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    const card = $('#installcard');
+    if (!standalone && (installEvt || /Android/i.test(navigator.userAgent))) {
+      card.hidden = false;
+      if (!installEvt) {
+        $('#installbtn').hidden = true;
+        $('#installtxt').innerHTML = /SamsungBrowser/i.test(navigator.userAgent)
+          ? 'Open deze pagina in <b>Chrome</b>, of tik onderin op <b>☰ → Pagina toevoegen aan → Apps-scherm</b>.'
+          : 'Tik rechtsboven op <b>⋮</b> en kies <b>App installeren</b> (of <b>Toevoegen aan startscherm → Installeren</b>).';
+      }
+    }
+    $('#installbtn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null; if (r.outcome === 'accepted') card.hidden = true; };
     $('#install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#install').hidden = true; };
     const h = $('#hard');
     if (h) h.onclick = () => startSession({ mode: 'calm', tables: [], pool: hard, n: Math.min(Math.max(hard.length, 5), S.settings.length) });

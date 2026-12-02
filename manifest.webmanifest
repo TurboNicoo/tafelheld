@@ -6,12 +6,56 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "any",
+  "orientation": "portrait",
   "background_color": "#e9e4ff",
   "theme_color": "#6c4cf5",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/tafelheld/",
+  "display_override": [
+    "standalone"
+  ],
+  "categories": [
+    "education",
+    "kids"
+  ],
+  "screenshots": [
+    {
+      "src": "icons/shot-home.png",
+      "sizes": "824x1720",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Kies hoe je wilt oefenen"
+    },
+    {
+      "src": "icons/shot-juf.png",
+      "sizes": "824x1720",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Juf vraagt: oefenen voor in de klas"
+    },
+    {
+      "src": "icons/shot-sterren.png",
+      "sizes": "824x1720",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Zie hoe goed je alle tafels kent"
+    }
   ]
 }
