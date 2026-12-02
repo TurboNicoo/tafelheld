@@ -1,0 +1,893 @@
+'use strict';
+/* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
+
+const VERSION = '9 · pure microfoon';
+const $ = (s, el = document) => el.querySelector(s);
+const app = $('#app');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const COLORS = ['#ff5d73', '#ff8a3d', '#f5b400', '#3cb94a', '#17b3a6', '#2f95f0', '#6c63ff', '#a64cf0', '#f0479f', '#e0603a'];
+const color = (t) => COLORS[(t - 1) % 10];
+const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+/* ---------------- opslag ---------------- */
+const KEY = 'tafelheld-v1';
+const DEFAULTS = {
+  name: '', stars: 0, stats: {}, tables: [2, 3, 4, 5], history: [], streak: 0, streakDay: null,
+  settings: { speak: true, sound: true, length: 10, testLength: 20, engine: 'offline' }, jufLevel: 1,
+};
+let S = load();
+function load() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY)) || {};
+    const s = Object.assign(structuredClone(DEFAULTS), raw);
+    s.settings = Object.assign({}, DEFAULTS.settings, raw.settings || {});
+    return s;
+  } catch { return structuredClone(DEFAULTS); }
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* opslag vol of geblokkeerd */ } }
+
+function record(a, t, ok) {
+  const k = a + 'x' + t;
+  const s = S.stats[k] || (S.stats[k] = { r: 0, w: 0, c: 0, last: null });
+  if (ok) { s.r++; s.c++; } else { s.w++; s.c = 0; }
+  s.last = ok ? 1 : 0;
+  save();
+}
+function factState(a, t) {
+  const s = S.stats[a + 'x' + t];
+  if (!s) return 'new';
+  if (s.last === 0) return 'bad';
+  if (s.c >= 2) return 'good';
+  return 'learning';
+}
+function mastery(t) { let n = 0; for (let a = 1; a <= 10; a++) if (factState(a, t) === 'good') n++; return n * 10; }
+function hardFacts() {
+  const out = [];
+  for (const [k, s] of Object.entries(S.stats)) {
+    const [a, t] = k.split('x').map(Number);
+    if (s.last === 0 || (s.w > 0 && s.c < 2)) out.push([a, t, s.w]);
+  }
+  return out.sort((x, y) => y[2] - x[2]).map(([a, t]) => [a, t]);
+}
+function touchStreak() {
+  const today = new Date().toDateString();
+  if (S.streakDay === today) return;
+  const y = new Date(Date.now() - 864e5).toDateString();
+  S.streak = S.streakDay === y ? S.streak + 1 : 1;
+  S.streakDay = today;
+  save();
+}
+
+/* ---------------- sommen kiezen ---------------- */
+function weight([a, t]) {
+  const s = S.stats[a + 'x' + t];
+  if (!s) return 2;
+  let w = 1 + Math.min(s.w, 5) * 0.8 - Math.min(s.c, 4) * 0.2;
+  if (s.last === 0) w += 2;
+  return Math.max(0.3, w);
+}
+function makeDeck(tables, n, pool) {
+  pool = pool || tables.flatMap((t) => Array.from({ length: 10 }, (_, i) => [i + 1, t]));
+  const deck = [];
+  let cand = [];
+  while (deck.length < n) {
+    if (!cand.length) cand = pool.slice();
+    const prev = deck[deck.length - 1];
+    let opts = cand.filter((q) => !prev || q[0] !== prev[0] || q[1] !== prev[1]);
+    if (!opts.length) opts = cand;
+    const total = opts.reduce((s, q) => s + weight(q), 0);
+    let r = Math.random() * total;
+    let pick = opts[opts.length - 1];
+    for (const q of opts) { r -= weight(q); if (r <= 0) { pick = q; break; } }
+    cand.splice(cand.indexOf(pick), 1);
+    deck.push(pick);
+  }
+  return deck;
+}
+
+function hint(a, t) {
+  const ans = a * t;
+  if (a === 1) return `1 keer ${t} is gewoon ${t}.`;
+  if (t === 1) return `Keer 1 verandert niks: ${a} × 1 = ${a}.`;
+  if (t === 10 || a === 10) { const o = a === 10 ? t : a; return `Bij keer 10 zet je een 0 achter het getal: ${o} wordt ${ans}.`; }
+  if (t === 2) return `Keer 2 is dubbel: ${a} + ${a} = ${ans}.`;
+  if (a === 2) return `2 keer ${t} is dubbel: ${t} + ${t} = ${ans}.`;
+  if (t === 5) return `${a} × 10 = ${a * 10}. De helft daarvan is ${ans}.`;
+  if (a === 5) return `10 × ${t} = ${t * 10}. De helft daarvan is ${ans}.`;
+  if (t === 9) return `${a} × 10 = ${a * 10}. Haal er ${a} af: ${a * 10} − ${a} = ${ans}.`;
+  if (t === 4) return `Verdubbel twee keer: dubbel ${a} is ${a * 2}, dubbel ${a * 2} is ${ans}.`;
+  if (a > 5) return `5 × ${t} = ${5 * t}. Plus ${a - 5} × ${t} = ${(a - 5) * t}. Samen is dat ${ans}.`;
+  return `${a - 1} × ${t} = ${(a - 1) * t}. Plus nog één keer ${t} is ${ans}.`;
+}
+
+const PRAISE = ['Goed zo!', 'Super!', 'Top!', 'Knap gedaan!', 'Yes!', 'Geweldig!', 'Klopt!', 'Lekker bezig!', 'Wauw!'];
+const TRY_AGAIN = ['Bijna! Probeer nog eens.', 'Nog één keer proberen?', 'Hmm, kijk nog eens goed.'];
+
+/* ---------------- geluid & spraak ---------------- */
+let actx;
+function tone(freqs, dur = 0.12) {
+  if (!S.settings.sound) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    let t = actx.currentTime;
+    for (const f of freqs) {
+      const o = actx.createOscillator(); const g = actx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.18, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
+      t += dur * 0.85;
+    }
+  } catch { /* geen audio */ }
+}
+const sGood = () => tone([660, 880, 1320]);
+const sBad = () => tone([330, 247], 0.18);
+
+const synth = window.speechSynthesis;
+function nlVoice() {
+  if (!synth) return null;
+  const vs = synth.getVoices().filter((v) => /^nl/i.test(v.lang));
+  return vs.find((v) => /nl-NL/i.test(v.lang) && /google|xander|claire|fenna|colette|microsoft/i.test(v.name)) || vs.find((v) => /nl-NL/i.test(v.lang)) || vs[0] || null;
+}
+function speak(text, cb) {
+  if (!S.settings.speak || !synth) { if (cb) cb(); return; }
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'nl-NL'; u.rate = 0.95; u.pitch = 1.05;
+  const v = nlVoice(); if (v) u.voice = v;
+  let done = false;
+  const fin = () => { if (done) return; done = true; if (cb) setTimeout(cb, 150); };
+  u.onend = fin; u.onerror = fin;
+  setTimeout(fin, 1800 + text.length * 90);
+  synth.speak(u);
+}
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const OFF = window.OfflineSpeech && window.OfflineSpeech.supported() ? window.OfflineSpeech : null;
+// Welke spraakherkenning: 'offline' (op het apparaat, standaard) of 'browser' (Google/Microsoft/Apple).
+function engine() {
+  if (S.settings.engine === 'browser' && SR) return 'browser';
+  if (OFF) return 'offline';
+  return SR ? 'browser' : null;
+}
+const canListen = () => !!engine();
+let rec = null;
+let listening = false;
+function stopListening() {
+  listening = false;
+  if (rec) { rec.onresult = rec.onend = rec.onerror = null; try { rec.abort(); } catch { /* al gestopt */ } rec = null; }
+  if (OFF) OFF.stop();
+}
+// Luistert naar één antwoord; onNumbers krijgt de herkende getallen (beste eerst).
+// Valt de ene herkenner weg, dan wordt automatisch de andere geprobeerd.
+function listen(opts, which = engine(), fellBack = false) {
+  stopListening();
+  listening = true;
+  const fallback = (err) => {
+    const other = which === 'offline' ? (SR ? 'browser' : null) : OFF ? 'offline' : null;
+    if (!fellBack && other && !['not-allowed', 'audio-capture', 'silent-mic'].includes(err)) { listen(opts, other, true); return true; }
+    return false;
+  };
+  const o = {
+    onStart: opts.onStart, onInterim: opts.onInterim, onLevel: opts.onLevel,
+    onNumbers: (...x) => { listening = false; opts.onNumbers(...x); },
+    onNothing: (...x) => { listening = false; opts.onNothing && opts.onNothing(...x); },
+    onError: (err) => { if (fallback(err)) return; listening = false; opts.onError && opts.onError(err); },
+  };
+  if (which === 'offline') {
+    if (!OFF.isLoaded()) opts.onLoading && opts.onLoading();
+    OFF.listen(o);
+    return;
+  }
+  if (!SR) { o.onError('unsupported'); return; }
+  const r = new SR();
+  rec = r;
+  r.lang = 'nl-NL'; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
+  let handled = false;
+  r.onresult = (e) => {
+    const alts = []; let final = false;
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const res = e.results[i];
+      if (res.isFinal) final = true;
+      for (let j = 0; j < res.length; j++) alts.push(res[j].transcript);
+    }
+    o.onInterim && o.onInterim(alts[0] || '');
+    if (final && !handled) {
+      handled = true;
+      const nums = alts.map((x) => Numbers.parseLastNumber(x)).filter((n) => n !== null);
+      if (rec === r) rec = null;
+      if (nums.length) o.onNumbers(nums, alts[0]); else o.onNothing(alts[0]);
+    }
+  };
+  r.onerror = (e) => { if (handled) return; handled = true; if (rec === r) rec = null; o.onError(e.error); };
+  r.onend = () => { if (rec === r) rec = null; if (!handled) { handled = true; o.onNothing(''); } };
+  try { r.start(); o.onStart && o.onStart(); } catch { o.onError('start'); }
+}
+const SPEECH_ERR = {
+  'not-allowed': 'De microfoon mag nog niet luisteren. Klik op het slotje of microfoon-icoontje in de adresbalk en kies "Toestaan".',
+  'service-not-allowed': 'Spraakherkenning is uitgeschakeld in deze browser.',
+  'audio-capture': 'Ik vind geen microfoon. Is er een microfoon aangesloten?',
+  network: 'De spraakdienst van de browser is niet bereikbaar. Typ je antwoord, of zet bij ⚙️ "Op dit apparaat" aan.',
+  'offline-load': 'Uil kon het luister-bestand niet laden. Check de internetverbinding (eenmalig nodig) en druk nog eens op 🎤.',
+  unsupported: 'Deze browser kan niet luisteren. Typ je antwoord.',
+  'audio-stuck': 'De microfoon start niet goed op. Druk op de microfoonknop 🎤 om het nog eens te proberen.',
+  'silent-mic': /Mac/.test(navigator.platform)
+    ? 'De microfoon geeft geen geluid door. Op de Mac: Systeeminstellingen → Privacy en beveiliging → Microfoon → zet Google Chrome (of Edge) aan en start de browser opnieuw.'
+    : /Win/.test(navigator.platform)
+      ? 'De microfoon geeft geen geluid door. Windows: Instellingen → Privacy en beveiliging → Microfoon → zet "Apps toegang geven" en je browser aan. Check ook of de microfoon niet op stil staat.'
+      : 'De microfoon geeft geen geluid door. Check of de browser de microfoon mag gebruiken in de instellingen van je apparaat.',
+  start: 'De microfoon startte niet. Druk nog eens op de microfoon.',
+};
+
+// Opent het microfoonscherm van het besturingssysteem (de app kan het niet zelf aanzetten; dat blokkeert het OS).
+const OS = /Mac/.test(navigator.platform) && !/iPhone|iPad/.test(navigator.userAgent) ? 'mac' : /Win/.test(navigator.platform) ? 'win' : /Android/.test(navigator.userAgent) ? 'android' : 'other';
+const MIC_SETTINGS = { mac: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone', win: 'ms-settings:privacy-microphone' }[OS];
+function micHelpHtml() {
+  const steps = {
+    mac: 'Zet in het scherm dat opent de schakelaar bij <b>Google Chrome</b> (of Edge) aan. Sluit daarna de browser helemaal af met <b>Cmd + Q</b> en open Tafelheld opnieuw.',
+    win: 'Zet in het scherm dat opent <b>"Toegang tot microfoon"</b>, <b>"Apps toegang geven tot je microfoon"</b> en <b>"Desktop-apps toegang geven"</b> aan. Herstart daarna de browser.',
+    android: 'Ga naar <b>Instellingen → Apps → Chrome → Rechten → Microfoon</b> en kies <b>"Toestaan"</b>.',
+    other: 'Geef de browser toegang tot de microfoon in de instellingen van je apparaat.',
+  }[OS];
+  return `<div class="notice stack" style="text-align:left">
+    <div>🔧 <b>Microfoon aanzetten</b><br>${steps}</div>
+    ${MIC_SETTINGS ? `<a class="btn orange" style="display:inline-block;text-decoration:none" href="${MIC_SETTINGS}">⚙️ Open de microfoon-instelling</a>` : ''}
+  </div>`;
+}
+
+// Lokale diagnose (alleen bij localhost): meetgegevens naar het serverlog op deze computer.
+async function report(what) {
+  if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+  let perm = '?';
+  try { perm = (await navigator.permissions.query({ name: 'microphone' })).state; } catch { /* */ }
+  let devs = '?';
+  try { devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput').map((d) => d.label || '(naamloos)').join(' | '); } catch { /* */ }
+  const d = Object.assign({ v: VERSION, what, engine: engine(), perm, devs }, OFF ? OFF.diag : {});
+  delete d.tape;
+  if (OFF && OFF.diag.tape.length && !what.startsWith('luistert')) fetch('diag-audio', { method: 'POST', body: OFF.tapeWav() }).catch(() => {});
+  fetch('diag?' + new URLSearchParams({ d: JSON.stringify(d) }), { cache: 'no-store' }).catch(() => {});
+}
+
+/* ---------------- confetti ---------------- */
+function confetti(n = 140) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = $('#confetti'); const ctx = c.getContext('2d');
+  c.width = innerWidth; c.height = innerHeight;
+  const ps = Array.from({ length: n }, () => ({
+    x: Math.random() * c.width, y: -20 - Math.random() * c.height * 0.5, r: 5 + Math.random() * 7,
+    vx: -2 + Math.random() * 4, vy: 2 + Math.random() * 4, a: Math.random() * 6, va: -0.2 + Math.random() * 0.4, col: rand(COLORS),
+  }));
+  let frames = 0;
+  (function step() {
+    ctx.clearRect(0, 0, c.width, c.height);
+    for (const p of ps) {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.a += p.va;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.col;
+      ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); ctx.restore();
+    }
+    if (++frames < 220) requestAnimationFrame(step); else ctx.clearRect(0, 0, c.width, c.height);
+  })();
+}
+
+/* ---------------- navigatie ---------------- */
+let epoch = 0; // ongeldig maken van oude timers/callbacks bij elk nieuw scherm of nieuwe som
+let timerRAF = 0;
+let onKey = null;
+function go(screen, opts = {}) {
+  epoch++; stopListening(); if (OFF && screen !== 'play') OFF.release(); if (synth) synth.cancel(); cancelAnimationFrame(timerRAF); onKey = null;
+  SCREENS[screen](opts);
+  window.scrollTo(0, 0);
+}
+document.addEventListener('keydown', (e) => { if (onKey) onKey(e); });
+
+function topbar(title, back = 'home') {
+  return `<div class="topbar">
+    <button class="icon-btn" data-go="${back}" aria-label="Terug">⬅️</button>
+    <h2>${title}</h2><span class="spacer"></span>
+    <span class="pill">⭐ ${S.stars}</span>
+  </div>`;
+}
+app.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-go]');
+  if (b) go(b.dataset.go, b.dataset.mode ? { mode: b.dataset.mode } : {});
+});
+
+/* ---------------- installeren ---------------- */
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; const b = $('#install'); if (b) b.hidden = false; });
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+/* ================= schermen ================= */
+const MODES = {
+  calm: { title: 'Rustig oefenen', emoji: '🧘', cls: 'm-calm' },
+  voice: { title: 'Hardop zeggen', emoji: '🎤', cls: 'm-voice' },
+  juf: { title: 'Juf vraagt!', emoji: '🙋', cls: 'm-juf' },
+  test: { title: 'Proeftoets', emoji: '📝', cls: 'm-test' },
+};
+
+const SCREENS = {
+  name() {
+    app.innerHTML = `
+      <div class="card stack center" style="max-width:520px;margin:8vh auto 0">
+        <div class="mascot" style="margin:0 auto">🦉</div>
+        <h1>Welkom bij Tafelheld!</h1>
+        <p class="muted" style="font-size:19px">Ik ben Uil. Samen worden we kampioen in de tafels. Hoe heet jij?</p>
+        <label class="field"><input type="text" id="nm" maxlength="20" autocomplete="off" placeholder="Jouw naam" value="${esc(S.name)}"></label>
+        <button class="btn big" id="ok">Let's go! 🚀</button>
+      </div>`;
+    const inp = $('#nm'); inp.focus();
+    const done = () => { const v = inp.value.trim(); if (!v) { inp.focus(); return; } S.name = v; save(); go('home'); };
+    $('#ok').onclick = done;
+    inp.onkeydown = (e) => { if (e.key === 'Enter') done(); };
+  },
+
+  home() {
+    if (!S.name) return go('name');
+    const hard = hardFacts();
+    const hour = new Date().getHours();
+    const greet = hour < 12 ? 'Goedemorgen' : hour < 18 ? 'Hoi' : 'Goedenavond';
+    app.innerHTML = `
+      <div class="topbar">
+        <span class="pill">⭐ ${S.stars}</span>
+        ${S.streak > 1 ? `<span class="pill" title="Dagen achter elkaar geoefend">🔥 ${S.streak} dagen</span>` : ''}
+        <span class="spacer"></span>
+        <button class="btn ghost" id="install" hidden>📲 Installeren</button>
+        <button class="icon-btn" data-go="settings" aria-label="Instellingen">⚙️</button>
+      </div>
+      <div class="hero">
+        <div class="mascot">🦉</div>
+        <div><h1>${greet} ${esc(S.name)}!</h1><p class="muted" style="margin:.3em 0 0;font-size:19px">Wat gaan we vandaag doen?</p></div>
+      </div>
+      <div class="modes">
+        <button class="mode m-calm" data-go="setup" data-mode="calm"><span class="emoji">🧘</span><b>Rustig oefenen</b><span>In je eigen tempo. Geen klok, wel tips.</span></button>
+        <button class="mode m-voice" data-go="setup" data-mode="voice"><span class="emoji">🎤</span><b>Hardop zeggen</b><span>Zeg het antwoord, ik luister of het klopt.</span></button>
+        <button class="mode m-juf" data-go="setup" data-mode="juf"><span class="emoji">🙋</span><b>Juf vraagt!</b><span>Oefen voor als de juf jou iets vraagt en de klas kijkt.</span></button>
+        <button class="mode m-test" data-go="setup" data-mode="test"><span class="emoji">📝</span><b>Proeftoets</b><span>Op papier of mondeling, met een cijfer.</span></button>
+        ${hard.length ? `<button class="mode m-hard" id="hard"><span class="emoji">💪</span><b>Lastige sommen</b><span>${hard.length} ${hard.length === 1 ? 'som' : 'sommen'} die nog wat oefening nodig ${hard.length === 1 ? 'heeft' : 'hebben'}.</span></button>` : ''}
+        <button class="mode m-stars" data-go="progress"><span class="emoji">🏆</span><b>Mijn sterren</b><span>Kijk hoe goed je alle tafels al kent.</span></button>
+      </div>
+      <p class="center muted" style="font-size:13px;margin-top:24px">Tafelheld versie ${VERSION}</p>`;
+    if (installEvt) $('#install').hidden = false;
+    $('#install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#install').hidden = true; };
+    const h = $('#hard');
+    if (h) h.onclick = () => startSession({ mode: 'calm', tables: [], pool: hard, n: Math.min(Math.max(hard.length, 5), S.settings.length) });
+  },
+
+  setup({ mode }) {
+    const m = MODES[mode];
+    if (mode !== 'calm' && engine() === 'offline') OFF.load().catch(() => {});
+    let sel = new Set(S.tables);
+    let how = 'paper';
+    let level = S.jufLevel || 1;
+    let tlen = S.settings.testLength;
+    const draw = () => {
+      app.innerHTML = `
+        ${topbar(m.emoji + ' ' + m.title)}
+        <div class="stack">
+          <div class="card stack">
+            <h3>Welke tafels?</h3>
+            <div class="tables">
+              ${Array.from({ length: 10 }, (_, i) => i + 1).map((t) => {
+                const on = sel.has(t); const ms = mastery(t);
+                return `<button class="tchip ${on ? 'on' : ''}" data-t="${t}" aria-pressed="${on}" style="${on ? `background:${color(t)}` : `color:${color(t)}`}">
+                  ${t}<span class="stars-mini">${ms >= 100 ? '⭐⭐⭐' : ms >= 70 ? '⭐⭐' : ms >= 30 ? '⭐' : ''}</span></button>`;
+              }).join('')}
+            </div>
+            <div class="row"><button class="btn ghost" id="all">Alle tafels</button><button class="btn ghost" id="none">Niks</button></div>
+          </div>
+          ${mode === 'test' ? `
+          <div class="card stack">
+            <h3>Hoe wil je de toets maken?</h3>
+            <div class="seg" id="how">
+              <button data-v="paper" class="${how === 'paper' ? 'on' : ''}">✏️ Op papier</button>
+              <button data-v="oral" class="${how === 'oral' ? 'on' : ''}">🎤 Mondeling</button>
+            </div>
+            <h3>Hoeveel sommen?</h3>
+            <div class="seg" id="tlen">${[10, 20, 30].map((n) => `<button data-v="${n}" class="${tlen === n ? 'on' : ''}">${n}</button>`).join('')}</div>
+          </div>` : ''}
+          ${mode === 'juf' ? `
+          <div class="card stack">
+            <h3>Hoe spannend?</h3>
+            <div class="seg" id="lvl">
+              <button data-v="1" class="${level === 1 ? 'on' : ''}">🐢 Rustig</button>
+              <button data-v="2" class="${level === 2 ? 'on' : ''}">⏱️ Met klokje</button>
+              <button data-v="3" class="${level === 3 ? 'on' : ''}">⚡ Snel als de juf</button>
+            </div>
+            <p class="muted" style="margin:0">Begin rustig. Gaat het goed? Dan maak je het steeds een beetje spannender.</p>
+          </div>` : ''}
+          ${(mode === 'voice' || mode === 'juf' || (mode === 'test' && how === 'oral')) && !canListen() ? `<div class="notice">🎤 Deze browser kan niet luisteren. Je kunt je antwoord typen.</div>` : ''}
+          <div class="center"><button class="btn big green" id="go" ${sel.size ? '' : 'disabled'}>Start! 🚀</button></div>
+        </div>`;
+      app.querySelectorAll('.tchip').forEach((b) => (b.onclick = () => { const t = +b.dataset.t; sel.has(t) ? sel.delete(t) : sel.add(t); draw(); }));
+      $('#all').onclick = () => { sel = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); draw(); };
+      $('#none').onclick = () => { sel.clear(); draw(); };
+      const seg = (id, fn) => { const el = $(id); if (el) el.querySelectorAll('button').forEach((b) => (b.onclick = () => { fn(b.dataset.v); draw(); })); };
+      seg('#how', (v) => (how = v));
+      seg('#lvl', (v) => (level = +v));
+      seg('#tlen', (v) => (tlen = +v));
+      $('#go').onclick = () => {
+        const tables = [...sel].sort((a, b) => a - b);
+        S.tables = tables;
+        if (mode === 'juf') S.jufLevel = level;
+        if (mode === 'test') S.settings.testLength = tlen;
+        save();
+        if (mode === 'juf') go('jufIntro', { tables, level });
+        else if (mode === 'test' && how === 'paper') go('sheet', { tables, n: tlen });
+        else if (mode === 'test') startSession({ mode: 'oral', tables, n: tlen });
+        else startSession({ mode, tables });
+      };
+    };
+    draw();
+  },
+
+  jufIntro({ tables, level }) {
+    app.innerHTML = `
+      ${topbar('🙋 Juf vraagt!')}
+      <div class="card stack center" style="max-width:640px;margin:0 auto">
+        <h2>Eerst even rustig worden</h2>
+        <div class="breathe" id="br">Adem in…</div>
+        <div class="tips" style="text-align:left">
+          <div><b>🌬️</b><span>Vraagt de juf iets? Adem eerst <b>rustig in en uit</b>. Dat mag gewoon.</span></div>
+          <div><b>🤫</b><span>Zeg de som <b>zachtjes in je hoofd</b>: "zes keer zeven…"</span></div>
+          <div><b>💬</b><span>Even denken? Zeg: <b>"Mag ik even nadenken?"</b> Dat is heel slim.</span></div>
+          <div><b>🌈</b><span>Fout? <b>Geeft niks!</b> Iedereen zegt weleens iets fout. Zo leer je.</span></div>
+        </div>
+        <button class="btn big orange" id="go">Ik ben er klaar voor!</button>
+      </div>`;
+    const my = epoch; let inhale = true;
+    const iv = setInterval(() => { if (my !== epoch) return clearInterval(iv); inhale = !inhale; const b = $('#br'); if (b) b.textContent = inhale ? 'Adem in…' : 'Adem uit…'; }, 4000);
+    $('#go').onclick = () => startSession({ mode: 'juf', tables, level });
+  },
+
+  play() { renderPlay(); askOut(); },
+
+  sheet({ tables, n }) {
+    const deck = makeDeck(tables, n);
+    const started = Date.now();
+    const date = new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
+    app.innerHTML = `
+      ${topbar('📝 Proeftoets')}
+      <div class="sheet" id="sheet">
+        <div class="sheet-head"><span>Naam: <u>${esc(S.name)}</u></span><span>Datum: <u>${date}</u></span><span>Tafels: <u>${tables.join(', ')}</u></span></div>
+        <div class="sums">
+          ${deck.map(([a, t], i) => `<label class="sum" data-i="${i}"><span class="n">${i + 1}.</span><span class="s">${a} × ${t} =</span>
+            <input inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" aria-label="${a} keer ${t}"><span class="mark"></span><span class="fix"></span></label>`).join('')}
+        </div>
+      </div>
+      <p class="center muted" id="sheettip">Neem je tijd. Klaar? Kijk alles nog één keer na en lever dan in.</p>
+      <div class="center"><button class="btn big" id="hand">Inleveren ✋</button></div>`;
+    const inputs = [...app.querySelectorAll('.sum input')];
+    inputs[0].focus();
+    inputs.forEach((inp, i) => {
+      inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, ''); });
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); (inputs[i + 1] || $('#hand')).focus(); } });
+    });
+    $('#hand').onclick = () => {
+      const empty = inputs.filter((x) => !x.value).length;
+      const btn = $('#hand');
+      if (empty && btn.dataset.sure !== '1') {
+        btn.dataset.sure = '1';
+        btn.textContent = `Er ${empty === 1 ? 'is nog 1 som' : `zijn nog ${empty} sommen`} leeg. Toch inleveren?`;
+        btn.classList.add('orange');
+        return;
+      }
+      let score = 0; const wrong = [];
+      deck.forEach(([a, t], i) => {
+        const el = app.querySelector(`.sum[data-i="${i}"]`);
+        const ok = parseInt(inputs[i].value, 10) === a * t;
+        inputs[i].disabled = true;
+        el.classList.add(ok ? 'ok' : 'no');
+        el.querySelector('.mark').textContent = ok ? '✓' : '✗';
+        if (!ok) { el.querySelector('.fix').textContent = a * t; wrong.push([a, t]); } else score++;
+        record(a, t, ok);
+      });
+      finishTest({ kind: 'papier', score, total: deck.length, wrong, secs: Math.round((Date.now() - started) / 1000), tables, stampOn: $('#sheet') });
+      btn.remove();
+    };
+  },
+
+  result(r) {
+    const pct = r.total ? r.score / r.total : 0;
+    const stars = pct >= 0.9 ? 3 : pct >= 0.7 ? 2 : pct >= 0.4 ? 1 : 0;
+    const msg = pct === 1 ? 'Alles goed! Jij bent een echte Tafelheld! 🏆'
+      : pct >= 0.8 ? 'Wat goed! Je bent er bijna.'
+        : pct >= 0.5 ? 'Lekker geoefend! Elke keer word je beter.'
+          : 'Goed dat je oefent! Zo leer je het. Probeer het nog eens rustig.';
+    let extra = '';
+    if (r.mode === 'juf' && pct >= 0.9 && r.level < 3) extra = `<div class="notice">🎉 Dat ging super! Probeer de volgende keer <b>${r.level === 1 ? '⏱️ Met klokje' : '⚡ Snel als de juf'}</b>.</div>`;
+    app.innerHTML = `
+      <div class="card stack center" style="max-width:640px;margin:4vh auto 0">
+        <div class="big-stars">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
+        <h1>${r.score} van de ${r.total} goed</h1>
+        ${r.grade ? `<p style="font-size:24px;margin:0">Je cijfer: <b>${r.grade}</b></p>` : ''}
+        <p style="font-size:20px">${msg}</p>
+        ${extra}
+        ${r.wrong.length ? `<h3>Deze oefenen we nog even:</h3><div class="mistakes">${r.wrong.map(([a, t]) => `<span>${a} × ${t} = ${a * t}</span>`).join('')}</div>` : ''}
+        <div class="row" style="justify-content:center">
+          ${r.wrong.length ? '<button class="btn orange" id="fix">💪 Oefen mijn foutjes</button>' : ''}
+          <button class="btn green" id="again">🔁 Nog een keer</button>
+          <button class="btn ghost" data-go="home">🏠 Home</button>
+        </div>
+      </div>`;
+    if (pct >= 0.8) { confetti(); tone([523, 659, 784, 1047], 0.16); }
+    if (r.wrong.length) $('#fix').onclick = () => startSession({ mode: r.mode === 'voice' || r.mode === 'juf' ? 'voice' : 'calm', tables: [], pool: r.wrong, n: Math.max(5, r.wrong.length * 2) });
+    $('#again').onclick = r.again;
+  },
+
+  progress() {
+    const legend = `<div class="legend"><span><i class="st-good"></i>Kan ik!</span><span><i class="st-learning"></i>Bijna</span><span><i class="st-bad"></i>Nog oefenen</span><span><i class="st-new"></i>Nog niet gedaan</span></div>`;
+    let grid = '<div class="h"></div>' + Array.from({ length: 10 }, (_, i) => `<div class="h" style="color:${color(i + 1)}">${i + 1}</div>`).join('');
+    for (let a = 1; a <= 10; a++) {
+      grid += `<div class="h">${a}×</div>`;
+      for (let t = 1; t <= 10; t++) grid += `<div class="st-${factState(a, t)}" title="${a} × ${t} = ${a * t}">${a * t}</div>`;
+    }
+    const hist = S.history.slice(-8).reverse();
+    app.innerHTML = `
+      ${topbar('🏆 Mijn sterren')}
+      <div class="stack">
+        <div class="tprog">
+          ${Array.from({ length: 10 }, (_, i) => i + 1).map((t) => {
+            const m = mastery(t);
+            return `<div class="card"><div class="ring" style="background:conic-gradient(${color(t)} ${m * 3.6}deg,#eee 0)"><b>${t}</b></div>
+              <div><b>Tafel van ${t}</b><div class="muted">${m}% ${m === 100 ? '⭐' : ''}</div></div></div>`;
+          }).join('')}
+        </div>
+        <div class="card stack">
+          <h3>Alle sommen</h3>
+          <p class="muted" style="margin:0">Een som wordt groen als je hem 2 keer achter elkaar goed hebt.</p>
+          ${legend}
+          <div class="grid100">${grid}</div>
+        </div>
+        ${hist.length ? `<div class="card stack"><h3>Mijn toetsen</h3>
+          <table class="hist"><tr><th>Datum</th><th>Soort</th><th>Goed</th><th>Cijfer</th></tr>
+          ${hist.map((h) => `<tr><td>${new Date(h.date).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })}</td><td>${h.kind === 'papier' ? '✏️ Papier' : '🎤 Mondeling'}</td><td>${h.score}/${h.total}</td><td><b>${h.grade}</b></td></tr>`).join('')}
+          </table></div>` : ''}
+      </div>`;
+  },
+
+  settings() {
+    app.innerHTML = `
+      ${topbar('⚙️ Instellingen')}
+      <div class="stack" style="max-width:640px;margin:0 auto">
+        <div class="card stack">
+          <label class="field">Naam<input type="text" id="nm" maxlength="20" value="${esc(S.name)}"></label>
+          <label class="switch">🔊 Uil leest de som voor<input type="checkbox" id="speak" ${S.settings.speak ? 'checked' : ''}></label>
+          <label class="switch">🎵 Geluidjes<input type="checkbox" id="sound" ${S.settings.sound ? 'checked' : ''}></label>
+          <div class="field">Sommen per oefenronde
+            <div class="seg" id="len">${[5, 10, 15, 20].map((n) => `<button data-v="${n}" class="${S.settings.length === n ? 'on' : ''}">${n}</button>`).join('')}</div>
+          </div>
+          <button class="btn green" id="save">Opslaan</button>
+        </div>
+        <div class="card stack">
+          <h3>Voor ouders</h3>
+          <p style="margin:0">Alle voortgang blijft op dit apparaat (geen account, geen cloud).</p>
+          <div class="field">🎤 Luisteren
+            <div class="seg" id="eng">
+              ${OFF ? `<button data-v="offline" class="${engine() === 'offline' ? 'on' : ''}">📱 Op dit apparaat (aanbevolen)</button>` : ''}
+              ${SR ? `<button data-v="browser" class="${engine() === 'browser' ? 'on' : ''}">🌐 Via de browser</button>` : ''}
+            </div>
+          </div>
+          <p style="margin:0;font-size:15px" class="muted"><b>Op dit apparaat:</b> Uil luistert zelf, zonder internet. Er gaat geen geluid naar buiten. De eerste keer wordt eenmalig een luister-bestand van ±45 MB gedownload.<br>
+          <b>Via de browser:</b> Chrome en Android sturen het geluid naar Google, Edge naar Microsoft, Safari naar Apple. Werkt alleen met internet.</p>
+          <p style="margin:0" class="muted">Spraak: ${canListen() ? '✅ beschikbaar' : '❌ niet beschikbaar in deze browser (typen werkt wel)'} · Voorleesstem: ${nlVoice() ? '✅ ' + esc(nlVoice().name) : '⚠️ geen Nederlandse stem gevonden'}</p>
+          <button class="btn ghost" id="testmic">🎤 Test de microfoon</button>
+          <div class="progress" aria-label="Geluidsniveau"><div id="lvlbar" style="width:0%;transition:width .08s"></div></div>
+          <div class="heard" id="mictest"></div>
+          <div id="michelp">${MIC_SETTINGS ? micHelpHtml() : ''}</div>
+        </div>
+        <div class="card stack">
+          <h3>Opnieuw beginnen</h3>
+          <button class="btn red" id="reset">Alle sterren en voortgang wissen</button>
+        </div>
+      </div>`;
+    let len = S.settings.length;
+    let eng = engine();
+    $('#eng').querySelectorAll('button').forEach((b) => (b.onclick = () => { eng = b.dataset.v; S.settings.engine = eng; save(); $('#eng').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
+    $('#len').querySelectorAll('button').forEach((b) => (b.onclick = () => { len = +b.dataset.v; $('#len').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
+    $('#save').onclick = () => {
+      const v = $('#nm').value.trim(); if (v) S.name = v;
+      S.settings.speak = $('#speak').checked; S.settings.sound = $('#sound').checked; S.settings.length = len;
+      save(); go('home');
+    };
+    $('#testmic').onclick = () => {
+      const out = $('#mictest');
+      out.textContent = OFF && engine() === 'offline' && !OFF.isLoaded() ? '🦉 Uil leert luisteren… (eerste keer even geduld)' : 'Zeg maar een getal…';
+      listen({
+        onStart: () => (out.textContent = 'Zeg maar een getal… 👂'),
+        onLevel: (v) => { const m = $('#lvlbar'); if (m) m.style.width = Math.round(v * 100) + '%'; },
+        onInterim: (t) => (out.textContent = '👂 ' + t),
+        onNumbers: (nums, t) => { out.textContent = `✅ Ik hoorde "${t}" → ${nums[0]}`; report('ok:' + t); if (OFF) OFF.release(); },
+        onNothing: (x) => { out.textContent = x === '?' ? 'Ik hoorde wel iets, maar geen getal. Zeg één getal, bijvoorbeeld "twaalf".' : 'Ik hoorde niks. Probeer nog eens.'; report('nothing:' + x); if (OFF) OFF.release(); },
+        onError: (e) => { out.textContent = SPEECH_ERR[e] || 'Fout: ' + e; report('error:' + e); if (OFF) OFF.release(); },
+      });
+    };
+    $('#reset').onclick = (e) => {
+      const b = e.currentTarget;
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Weet je het zeker? Klik nog een keer.'; return; }
+      const name = S.name; S = structuredClone(DEFAULTS); S.name = name; save(); go('home');
+    };
+  },
+};
+
+/* ================= oefensessie (rustig / hardop / juf / mondelinge toets) ================= */
+let sess = null;
+
+function startSession({ mode, tables, pool, n, level }) {
+  const len = n || (mode === 'oral' ? S.settings.testLength : S.settings.length);
+  sess = {
+    mode, tables, level: level || 1, pool,
+    deck: makeDeck(tables, len, pool),
+    i: 0, results: [], started: Date.now(),
+    typed: !canListen() && mode !== 'calm',
+  };
+  sess.useVoice = mode !== 'calm' && canListen();
+  newQuestion();
+  go('play');
+}
+function newQuestion() {
+  Object.assign(sess, { micHelp: false, input: '', tries: 0, status: 'ask', heard: '', msg: '', showHint: false, firstRecorded: false });
+}
+const cur = () => sess.deck[sess.i];
+const isExam = () => sess.mode === 'oral';
+
+function renderPlay() {
+  const [a, t] = cur();
+  const m = sess.mode;
+  const pct = (sess.i / sess.deck.length) * 100;
+  const title = m === 'juf' ? '🙋 Juf vraagt!' : m === 'oral' ? '🎤 Mondelinge toets' : m === 'voice' ? '🎤 Hardop zeggen' : '🧘 Rustig oefenen';
+  const boxText = sess.status === 'reveal' ? a * t : sess.input || '?';
+  const qHtml = `<div class="question"><span style="color:${color(t)}">${a}</span><span class="x">×</span><span style="color:${color(t)}">${t}</span><span class="x">=</span>
+    <span class="answer-box ${sess.input ? 'filled' : ''}" id="box">${boxText}</span></div>`;
+  const showPad = !sess.useVoice || sess.typed;
+  const done = sess.status === 'good' || sess.status === 'reveal' || sess.status === 'exam-done';
+
+  let stage;
+  if (m === 'juf') {
+    const kids = ['🧒', '👧🏽', '👦🏼', '🧑🏻', '👧', '👦🏾', '🧒🏼'];
+    stage = `<div class="classroom">
+      <div class="juf"><span class="face">👩‍🏫</span><div class="bubble">${esc(S.name)}, hoeveel is ${a} keer ${t}?</div></div>
+      <div class="card qcard ${sess.status === 'good' ? 'good' : sess.status === 'bad' || sess.status === 'reveal' ? 'bad' : ''}" style="margin-top:14px">${qHtml}</div>
+      ${sess.level > 1 ? '<div class="timer"><div id="tbar"></div></div>' : ''}
+      <div class="kids">${kids.map((k) => `<span>${k}</span>`).join('')}</div>
+    </div>`;
+  } else {
+    stage = `<div class="card qcard ${sess.status === 'good' ? 'good' : sess.status === 'bad' || sess.status === 'reveal' ? 'bad' : ''}">${qHtml}</div>`;
+  }
+
+  app.innerHTML = `
+    <div class="topbar">
+      <button class="icon-btn" data-go="home" aria-label="Stoppen">✖️</button>
+      <div class="progress" role="progressbar" aria-valuenow="${sess.i}" aria-valuemax="${sess.deck.length}"><div style="width:${pct}%"></div></div>
+      <span class="pill">${sess.i + 1}/${sess.deck.length}</span>
+    </div>
+    <h3 class="muted" style="margin:-4px 0 10px">${title}</h3>
+    <div class="stack">
+      ${stage}
+      <div class="feedback ${sess.status === 'good' ? 'good' : sess.status === 'bad' || sess.status === 'reveal' ? 'bad' : ''}" id="fb">${sess.msg}</div>
+      ${sess.micHelp ? micHelpHtml() : ''}
+      ${sess.showHint ? `<div class="hint">💡 ${hint(a, t)}</div>` : ''}
+      ${done ? `<div class="center"><button class="btn big green" id="next">${sess.i + 1 < sess.deck.length ? 'Volgende ➡️' : 'Klaar! 🎉'}</button></div>` : ''}
+      ${!done && sess.useVoice && !sess.typed ? `
+        <button class="mic" id="mic" aria-label="Zeg je antwoord">🎤</button>
+        <div class="heard" id="heard">${esc(sess.heard)}</div>
+        <div class="center row" style="justify-content:center">
+          ${!isExam() && sess.status === 'bad' && !sess.showHint ? '<button class="btn ghost" id="hintbtn">💡 Tip</button>' : ''}
+          <button class="btn ghost" id="totype">⌨️ Liever typen</button>
+        </div>` : ''}
+      ${!done && showPad ? `
+        <div class="pad">
+          ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-d="${d}">${d}</button>`).join('')}
+          <button class="del" data-d="del" aria-label="Wissen">⌫</button><button data-d="0">0</button><button class="ok" data-d="ok" aria-label="Controleren">✓</button>
+        </div>
+        <div class="center row" style="justify-content:center">
+          ${!isExam() && sess.status === 'bad' && !sess.showHint ? '<button class="btn ghost" id="hintbtn">💡 Tip</button>' : ''}
+          ${sess.useVoice ? '<button class="btn ghost" id="tovoice">🎤 Toch zeggen</button>' : ''}
+        </div>` : ''}
+    </div>`;
+
+  const my = epoch;
+  app.querySelectorAll('.pad button').forEach((b) => (b.onclick = () => padKey(b.dataset.d)));
+  const nx = $('#next'); if (nx) { nx.onclick = nextQuestion; nx.focus(); }
+  const hb = $('#hintbtn'); if (hb) hb.onclick = () => { sess.showHint = true; renderPlay(); };
+  const tt = $('#totype'); if (tt) tt.onclick = () => { stopListening(); sess.typed = true; epoch++; renderPlay(); };
+  const tv = $('#tovoice'); if (tv) tv.onclick = () => { sess.typed = false; epoch++; renderPlay(); askOut(); };
+  const mic = $('#mic'); if (mic) mic.onclick = () => { if (listening) { stopListening(); setMic('idle'); setHeard('Druk op 🎤 als je klaar bent.'); } else startListening(my); };
+
+  onKey = (e) => {
+    if (done) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nextQuestion(); } return; }
+    if (/^[0-9]$/.test(e.key)) padKey(e.key);
+    else if (e.key === 'Backspace') padKey('del');
+    else if (e.key === 'Enter') padKey('ok');
+  };
+}
+
+function setMic(state) { const m = $('#mic'); if (!m) return; m.classList.toggle('listening', state === 'listening'); m.classList.toggle('speaking', state === 'speaking'); m.textContent = state === 'speaking' ? '🦉' : state === 'listening' ? '👂' : '🎤'; }
+function setHeard(t) { sess.heard = t; const h = $('#heard'); if (h) h.textContent = t; }
+
+// Som voorlezen (indien aan) en daarna automatisch luisteren.
+function askOut() {
+  if (sess.mode === 'calm') return;
+  const my = epoch;
+  const [a, t] = cur();
+  const text = sess.mode === 'juf' ? `${S.name}, hoeveel is ${a} keer ${t}?` : `${a} keer ${t}`;
+  if (sess.useVoice && !sess.typed) setMic('speaking');
+  speak(text, () => {
+    if (my !== epoch) return;
+    if (sess.mode === 'juf' && sess.level > 1) startTimer(my);
+    if (sess.useVoice && !sess.typed) startListening(my);
+    else setMic('idle');
+  });
+}
+
+function startListening(my) {
+  if (my !== epoch) return;
+  listen({
+    onLoading: () => { setMic('speaking'); setHeard('🦉 Uil leert luisteren… (alleen de eerste keer, even geduld)'); },
+    onStart: () => { setMic('listening'); setHeard('Ik luister… 👂'); setTimeout(() => { if (listening) report('luistert-3s'); }, 3000); },
+    onLevel: (v) => { const m = $('#mic'); if (m) m.style.setProperty('--lvl', v.toFixed(2)); },
+    onInterim: (t) => { if (my === epoch) setHeard('👂 ' + t); },
+    onNumbers: (nums, said) => {
+      if (my !== epoch) return;
+      setMic('idle');
+      const ans = cur()[0] * cur()[1];
+      const n = nums.includes(ans) ? ans : nums[0];
+      sess.heard = `Ik hoorde: "${said}"`; report('ok:' + said);
+      submit(n, true);
+    },
+    onNothing: (x) => { report('nothing:' + x); if (my !== epoch) return; setMic('idle'); setHeard('Ik hoorde geen getal. Druk op de microfoon 🎤 en zeg het nog eens.'); },
+    onError: (err) => {
+      report('error:' + err);
+      if (my !== epoch) return;
+      setMic('idle');
+      if (err === 'no-speech' || err === 'aborted') { setHeard('Ik hoorde niks. Druk op de microfoon 🎤 als je klaar bent.'); return; }
+      const msg = SPEECH_ERR[err] || 'Er ging iets mis met de microfoon. Druk nog eens op 🎤.';
+      if (['not-allowed', 'unsupported', 'service-not-allowed', 'audio-capture', 'network', 'silent-mic'].includes(err)) {
+        sess.typed = true; sess.msg = '⚠️ ' + msg; sess.micHelp = ['silent-mic', 'not-allowed', 'audio-capture'].includes(err); epoch++; renderPlay();
+      } else setHeard(msg);
+    },
+  });
+}
+
+function startTimer(my) {
+  const total = sess.level === 2 ? 10000 : 6000;
+  const t0 = performance.now();
+  const qi = sess.i; const s0 = sess;
+  const tick = (now) => {
+    if (sess !== s0 || sess.i !== qi || !['ask', 'bad'].includes(sess.status) || !$('.classroom')) return;
+    const left = Math.max(0, 1 - (now - t0) / total);
+    const bar = $('#tbar'); if (bar) bar.style.width = left * 100 + '%';
+    if (left > 0) timerRAF = requestAnimationFrame(tick);
+    else timeUp();
+  };
+  timerRAF = requestAnimationFrame(tick);
+}
+function timeUp() {
+  stopListening();
+  const [a, t] = cur();
+  if (!sess.firstRecorded) { record(a, t, false); sess.firstRecorded = true; sess.results.push({ a, t, ok: false }); }
+  sess.status = 'reveal';
+  sess.msg = `Geeft niks! ${a} × ${t} = ${a * t}. Zeg het maar even hardop na.`;
+  sess.showHint = true;
+  epoch++; renderPlay();
+  speak(`Geeft niks. ${a} keer ${t} is ${a * t}.`);
+}
+
+function padKey(d) {
+  if (sess.status === 'good' || sess.status === 'reveal' || sess.status === 'exam-done') return;
+  if (d === 'del') sess.input = sess.input.slice(0, -1);
+  else if (d === 'ok') { if (sess.input) submit(parseInt(sess.input, 10), false); return; }
+  else if (sess.input.length < 3) sess.input += d;
+  const box = $('#box'); if (box) { box.textContent = sess.input || '?'; box.classList.toggle('filled', !!sess.input); }
+}
+
+function submit(n, spoken) {
+  const [a, t] = cur();
+  const ans = a * t;
+  const ok = n === ans;
+  sess.input = String(n);
+  cancelAnimationFrame(timerRAF);
+  stopListening();
+  if (!sess.firstRecorded) { record(a, t, ok); sess.firstRecorded = true; sess.results.push({ a, t, ok }); if (ok) { S.stars++; save(); } }
+
+  if (isExam()) {
+    // Mondelinge toets: geen goed/fout per som, wel laten zien wat er gehoord is.
+    sess.status = 'exam-done';
+    sess.msg = spoken ? `${sess.heard} → ${n}` : `Jouw antwoord: ${n}`;
+    epoch++; renderPlay();
+    const my = epoch;
+    setTimeout(() => { if (my === epoch) nextQuestion(); }, 1400);
+    return;
+  }
+
+  epoch++;
+  if (ok) {
+    sess.status = 'good';
+    const p = rand(PRAISE);
+    sess.msg = (sess.tries ? 'Ja, nu klopt het! ' : p + ' ') + `${a} × ${t} = ${ans} ⭐`;
+    sGood();
+    renderPlay();
+    const my = epoch;
+    if (spoken || sess.useVoice) speak(sess.tries ? 'Ja, goed zo!' : p);
+    setTimeout(() => { if (my === epoch) nextQuestion(); }, sess.useVoice && !sess.typed ? 1500 : 1100);
+  } else {
+    sess.tries++;
+    sBad();
+    if (sess.tries >= 2) {
+      sess.status = 'reveal';
+      sess.msg = `Het antwoord is ${ans}. Volgende keer weet je het!`;
+      sess.showHint = true;
+      renderPlay();
+      if (sess.useVoice) speak(`${a} keer ${t} is ${ans}.`);
+    } else {
+      sess.status = 'bad';
+      sess.msg = (spoken ? `${sess.heard}: ${n}. ` : '') + rand(TRY_AGAIN);
+      sess.input = '';
+      renderPlay();
+      const my = epoch;
+      if (sess.useVoice && !sess.typed) speak('Probeer nog eens.', () => { if (my === epoch) startListening(my); });
+    }
+  }
+}
+
+function nextQuestion() {
+  if (sess.i + 1 >= sess.deck.length) return endSession();
+  sess.i++;
+  newQuestion();
+  epoch++;
+  renderPlay();
+  askOut();
+}
+
+function endSession() {
+  touchStreak();
+  const score = sess.results.filter((r) => r.ok).length;
+  const wrong = sess.results.filter((r) => !r.ok).map((r) => [r.a, r.t]);
+  const s = sess;
+  const again = () => (s.mode === 'juf' ? go('jufIntro', { tables: s.tables, level: s.level }) : startSession({ mode: s.mode, tables: s.tables, pool: s.pool, n: s.deck.length, level: s.level }));
+  if (s.mode === 'oral') {
+    finishTest({ kind: 'mondeling', score, total: s.deck.length, wrong, secs: Math.round((Date.now() - s.started) / 1000), tables: s.tables, again });
+    return;
+  }
+  go('result', { score, total: s.deck.length, wrong, mode: s.mode, level: s.level, again });
+}
+
+function finishTest({ kind, score, total, wrong, secs, tables, stampOn, again }) {
+  touchStreak();
+  const g = Math.round((score / total * 9 + 1) * 10) / 10;
+  const grade = g.toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  S.stars += score >= total ? 10 : score >= total * 0.8 ? 5 : 2;
+  S.history.push({ date: Date.now(), kind, score, total, grade, secs, tables });
+  if (S.history.length > 50) S.history.shift();
+  save();
+  const againFn = again || (() => go('sheet', { tables, n: total }));
+  if (stampOn) {
+    // Papieren toets: cijfer als stempel op het blad, resultaat eronder.
+    stampOn.classList.add('graded');
+    $('#sheettip')?.remove();
+    stampOn.insertAdjacentHTML('beforeend', `<div class="grade">${grade}</div>`);
+    const mins = Math.floor(secs / 60); const sec = secs % 60;
+    stampOn.insertAdjacentHTML('afterend', `
+      <div class="card stack center" style="margin-top:18px">
+        <h2>${score} van de ${total} goed — cijfer ${grade}</h2>
+        <p class="muted" style="margin:0">Tijd: ${mins ? mins + ' min ' : ''}${sec} sec</p>
+        <p style="font-size:19px;margin:0">${score === total ? 'Alles goed! Jij bent er klaar voor! 🏆' : score >= total * 0.8 ? 'Heel goed! Oefen de rode sommen nog even.' : 'Goed geoefend! De rode sommen gaan we samen oefenen.'}</p>
+        <div class="row" style="justify-content:center">
+          ${wrong.length ? '<button class="btn orange" id="fix">💪 Oefen mijn foutjes</button>' : ''}
+          <button class="btn green" id="again">🔁 Nieuwe toets</button>
+          <button class="btn ghost" data-go="home">🏠 Home</button>
+        </div>
+      </div>`);
+    if (score >= total * 0.8) { confetti(); tone([523, 659, 784, 1047], 0.16); }
+    const f = $('#fix'); if (f) f.onclick = () => startSession({ mode: 'calm', tables: [], pool: wrong, n: Math.max(5, wrong.length * 2) });
+    $('#again').onclick = againFn;
+    return;
+  }
+  go('result', { score, total, wrong, grade, mode: 'oral', again: againFn });
+}
+
+/* ---------------- start ---------------- */
+if (synth) synth.onvoiceschanged = () => {};
+go(!S.name ? 'name' : location.hash === '#instellingen' ? 'settings' : 'home');
