@@ -95,9 +95,10 @@ p { line-height: 1.5; }
 .hero { display: flex; align-items: center; gap: 16px; margin: 8px 0 22px; }
 .mascot {
   width: 84px; height: 84px; flex: none; border-radius: 28px; display: grid; place-items: center; font-size: 52px;
-  background: linear-gradient(145deg, #ffd65c, #ff9f1c); box-shadow: var(--shadow);
+  background: none; box-shadow: var(--shadow);
   animation: bob 3s ease-in-out infinite;
 }
+.mascot img { width: 100%; height: 100%; border-radius: inherit; display: block; }
 @keyframes bob { 50% { transform: translateY(-6px) rotate(-4deg); } }
 .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
 .mode {

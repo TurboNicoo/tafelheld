@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '9 · pure microfoon';
+const VERSION = '1.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -312,7 +312,7 @@ const SCREENS = {
   name() {
     app.innerHTML = `
       <div class="card stack center" style="max-width:520px;margin:8vh auto 0">
-        <div class="mascot" style="margin:0 auto">🦉</div>
+        <div class="mascot" style="margin:0 auto"><img src="icons/icon-192.png" alt=""></div>
         <h1>Welkom bij Tafelheld!</h1>
         <p class="muted" style="font-size:19px">Ik ben Uil. Samen worden we kampioen in de tafels. Hoe heet jij?</p>
         <label class="field"><input type="text" id="nm" maxlength="20" autocomplete="off" placeholder="Jouw naam" value="${esc(S.name)}"></label>
@@ -338,7 +338,7 @@ const SCREENS = {
         <button class="icon-btn" data-go="settings" aria-label="Instellingen">⚙️</button>
       </div>
       <div class="hero">
-        <div class="mascot">🦉</div>
+        <div class="mascot"><img src="icons/icon-192.png" alt="Uil"></div>
         <div><h1>${greet} ${esc(S.name)}!</h1><p class="muted" style="margin:.3em 0 0;font-size:19px">Wat gaan we vandaag doen?</p></div>
       </div>
       <div class="modes">
