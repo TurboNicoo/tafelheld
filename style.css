@@ -1097,3 +1097,31 @@ body.hero-lettie .backup { background: #eaf3ff; }
 .bk-remind { font-size: 15px; padding: 10px 16px; }
 .opseg { margin-top: 10px; }
 .opseg button { font-size: 16px; }
+
+/* =================== Overzicht voor ouders =================== */
+.pt-players { display: flex; flex-wrap: wrap; gap: 8px; }
+.pt-players button { border: 0; border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 600; background: rgba(255, 255, 255, .2); color: #fff; }
+.pt-players button.on { background: #fff; color: var(--ink); }
+.pt-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pt-tile { background: #f3f0ff; border-radius: 16px; padding: 10px 6px; text-align: center; display: flex; flex-direction: column; }
+body.hero-lettie .pt-tile { background: #eaf3ff; }
+.pt-tile b { font-size: 22px; } .pt-tile small { font-size: 12px; color: var(--ink-soft); }
+.pt-advice p { margin: 0; line-height: 1.45; }
+.pt-days { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; height: 150px; align-items: end; }
+.pt-day { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; }
+.pt-bar { width: 100%; max-width: 22px; min-height: 2px; border-radius: 6px 6px 2px 2px; overflow: hidden; display: flex; flex-direction: column-reverse; background: #ece8f7; }
+.pt-bar i, .pt-key i { display: block; }
+.pt-bar .ok, .pt-key .ok { background: #22b35e; } .pt-bar .no, .pt-key .no { background: #ff8a5c; }
+.pt-n { font-size: 11px; color: var(--ink-soft); min-height: 13px; }
+.pt-day small { font-size: 11px; color: var(--ink-soft); }
+.pt-key { display: flex; gap: 14px; font-size: 13px; color: var(--ink-soft); }
+.pt-key span { display: flex; align-items: center; gap: 5px; } .pt-key i { width: 12px; height: 12px; border-radius: 3px; }
+.pt-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.pt-table th { text-align: left; font-size: 13px; color: var(--ink-soft); font-weight: 600; padding: 4px; }
+.pt-table td { padding: 6px 4px; border-top: 1px solid #eee9fb; }
+.pt-table td:nth-child(2) { width: 34%; } .pt-table td:nth-child(2) small { font-size: 12px; color: var(--ink-soft); }
+.pt-table .slow { color: #d9480f; font-weight: 700; }
+.pt-grades { display: flex; flex-wrap: wrap; gap: 8px; }
+.pt-grades div { display: flex; flex-direction: column; align-items: center; background: #f3f0ff; border-radius: 14px; padding: 8px 12px; }
+.pt-grades b { font-size: 20px; } .pt-grades small { font-size: 12px; color: var(--ink-soft); }
+.mistakes small { opacity: .6; font-size: .75em; }

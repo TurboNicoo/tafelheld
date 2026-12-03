@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '3.7';
+const VERSION = '3.8';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -99,6 +99,7 @@ function save() {
 }
 
 // ms = bedenktijd; goed binnen de tijd van het klokje van je niveau telt als "snel goed" (f).
+const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /* Een som is [a, t] (a × t) of [a, t, 'd'] (deelsom: a·t : t = a). */
 const isDiv = (q) => q[2] === 'd';
 const qAns = (q) => (isDiv(q) ? q[0] : q[0] * q[1]);
@@ -118,6 +119,13 @@ function record(a, t, ok, ms, op) {
   const s = S.stats[k] || (S.stats[k] = { r: 0, w: 0, c: 0, last: null });
   if (ok) { s.r++; s.c++; if (ms != null && ms <= clockSecs() * 1000) s.f = 1; } else { s.w++; s.c = 0; s.f = 0; }
   s.last = ok ? 1 : 0;
+  // Voor het ouderoverzicht: gemiddelde bedenktijd (goed beantwoord) en sommen per dag.
+  if (ok && ms != null && ms > 200 && ms < 60000) s.ms = s.ms ? Math.round(s.ms * 0.6 + ms * 0.4) : Math.round(ms);
+  const day = localDay();
+  S.days = S.days || {};
+  const dd = S.days[day] || (S.days[day] = { n: 0, ok: 0 });
+  dd.n++; if (ok) dd.ok++;
+  const keys = Object.keys(S.days); if (keys.length > 120) delete S.days[keys.sort()[0]];
   save();
 }
 function factState(a, t, op) {
@@ -894,6 +902,7 @@ const SCREENS = {
         <div class="card stack">
           <h3>Voor ouders</h3>
           <p style="margin:0">Alle voortgang blijft op dit apparaat (geen account, geen cloud).</p>
+          <button class="btn big" data-go="ouders">📊 Overzicht voor ouders</button>
           <div class="backup">
             <b>💾 Back-up</b>
             <p class="muted" style="margin:0">Bewaar de voortgang van alle spelers in een bestandje. Handig bij een nieuwe telefoon of als de browser wordt leeggemaakt.<br>${backupWhen()}</p>
