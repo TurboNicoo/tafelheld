@@ -24,22 +24,10 @@ function dailyGo(kind, arg, hard) {
 
 /* Opstartscherm: Bonno vliegt binnen. Eén keer per keer dat je de app opent. */
 function splash(next) {
-  if (sessionStorage.getItem('tafelheld-splash')) return next();
-  const one = P.list.length === 1 ? P.list[0] : null;
-  document.body.insertAdjacentHTML('beforeend', `
-    <div class="splash" id="splash" role="button" tabindex="0" aria-label="Tik om te beginnen">
-      <div class="sp-rays"></div>
-      <div class="sp-base" style="background-image:url(img/plek/wolkenbasis.webp)"></div>
-      <div class="sp-stars">${'<i></i>'.repeat(14)}</div>
-      <div class="logo sp-logo"><span>Tafel</span><span>held</span></div>
-      <div class="sp-sub">Word kampioen in de tafels!</div>
-      <div class="sp-bonno"><span class="trail"></span><img src="img/helden/bonno-springen.webp" alt="Bonno"></div>
-      <div class="sp-bottom">
-        ${one ? `<div class="sp-hi">Welkom terug, <b>${esc(one.name)}</b>! ${one.avatar}</div>` : ''}
-        <button class="btn big green sp-btn">Tik om te beginnen ▶</button>
-      </div>
-    </div>`);
   const el = $('#splash');
+  if (sessionStorage.getItem('tafelheld-splash') || !el) { if (el) el.remove(); return next(); }
+  const one = P.list.length === 1 ? P.list[0] : null;
+  if (one) el.querySelector('.sp-bottom').insertAdjacentHTML('afterbegin', `<div class="sp-hi">Welkom terug, <b>${esc(one.name)}</b>! ${one.avatar}</div>`);
   let done = false;
   const start = () => {
     if (done) return; done = true;

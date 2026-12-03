@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '3.4';
+const VERSION = '3.5';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -568,6 +568,15 @@ const SCREENS = {
       app.innerHTML = `
         ${topbar(m.title, 'home', m.ico)}
         <div class="stack">
+          <div class="setup-hero" style="background-image:url(img/plek/${{ calm: 'park', voice: 'straat', juf: 'klas', test: 'toren' }[mode]}.webp)">
+            ${owl({ calm: 'happy', voice: 'point', juf: 'think', test: 'jump' }[mode], 'setup-bonno')}
+            <div class="speech">${{
+              calm: 'Hier oefen je <b>zonder klokje</b>. Weet je het even niet? Dan geef ik je een tip!',
+              voice: 'Zeg het antwoord <b>hardop</b>. Ik luister mee!',
+              juf: 'Net als in de klas: de juf vraagt een som en jij zegt <b>snel</b> het antwoord.',
+              test: 'Een echte <b>toets</b>, net als op school. Laat maar zien wat je kunt!',
+            }[mode]}<br><small>Kies hieronder je tafels.</small></div>
+          </div>
           <div class="card stack">
             <h3>Welke tafels?</h3>
             <div class="tables">
@@ -628,7 +637,8 @@ const SCREENS = {
       ${topbar('Juf vraagt!', 'home', 'juf')}
       <div class="card stack center" style="max-width:640px;margin:0 auto">
         <h2>Eerst even rustig worden</h2>
-        <div class="breathe" id="br">Adem in…</div>
+        <div class="breathe-row">${owl('happy', 'breathe-bonno')}<div class="breathe" id="br">Adem in…</div></div>
+        <p class="muted" style="margin:0">Adem samen met Bonno in en uit.</p>
         <div class="tips" style="text-align:left">
           <div><b>🌬️</b><span>Vraagt de juf iets? Adem eerst <b>rustig in en uit</b>. Dat mag gewoon.</span></div>
           <div><b>🤫</b><span>Zeg de som <b>zachtjes in je hoofd</b>: "zes keer zeven…"</span></div>
@@ -657,7 +667,7 @@ const SCREENS = {
             <input inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" aria-label="${a} keer ${t}"><span class="mark"></span><span class="fix"></span></label>`).join('')}
         </div>
       </div>
-      <p class="center muted" id="sheettip">Neem je tijd. Klaar? Kijk alles nog één keer na en lever dan in.</p>
+      <p class="center muted sheet-tip" id="sheettip">${owl('point', 'tip-bonno')}<span>Neem je tijd. Klaar? Kijk alles nog één keer na en lever dan in.</span></p>
       <div class="center"><button class="btn big" id="hand">Inleveren ✋</button></div>`;
     const inputs = [...app.querySelectorAll('.sum input')];
     inputs[0].focus();
@@ -699,8 +709,11 @@ const SCREENS = {
     let extra = '';
     if ((r.mode === 'juf' || r.mode === 'voice') && pct >= 0.9 && r.level === 1) extra = `<div class="notice">🎉 Dat ging super! Probeer het de volgende keer <b>met je klokje</b> ⏱️.</div>`;
     app.innerHTML = `
-      <div class="card stack center" style="max-width:640px;margin:4vh auto 0">
-        ${owl(pct >= 0.5 ? 'cheer' : 'happy', 'owl-lg')}
+      <div class="card stack center result-card" style="max-width:640px;margin:2vh auto 0">
+        <div class="res-stage ${pct >= 0.8 ? 'party' : ''}" style="background-image:url(img/plek/wolkenbasis.webp)">
+          ${pct >= 0.8 ? '<div class="cab-rays"></div>' : ''}
+          ${owl(pct === 1 ? 'jump' : pct >= 0.5 ? 'cheer' : 'happy', 'res-bonno')}
+        </div>
         <div class="big-stars">${[0, 1, 2].map((k) => `<span class="${k < stars ? 'won' : 'lost'}" style="animation-delay:${0.3 + k * 0.35}s">★</span>`).join('')}</div>
         <h1>${r.score} van de ${r.total} goed</h1>
         ${r.grade ? `<p style="font-size:24px;margin:0">Je cijfer: <b>${r.grade}</b></p>` : ''}
@@ -907,10 +920,10 @@ function renderPlay() {
     <h3 class="muted" style="margin:-4px 0 10px">${title}</h3>
     <div class="stack">
       ${stage}
-      <div class="owlrow">
-        ${owl(sess.status === 'good' ? 'cheer' : sess.status === 'bad' || sess.status === 'reveal' ? 'think' : 'happy', 'owl-sm')}
-        ${taalhulp() ? '<button class="navbtn round hear" id="hear" aria-label="Som nog een keer horen">🔊</button>' : ''}
+      <div class="play-scene" style="background-image:url(img/plek/${{ calm: 'park', voice: 'straat', oral: 'toren', juf: 'klas' }[m] || 'park'}.webp)">
         <div class="feedback bubble-fb ${sess.status === 'good' ? 'good' : sess.status === 'bad' || sess.status === 'reveal' ? 'bad' : ''}" id="fb">${sess.msg || IDLE[sess.i % IDLE.length]}</div>
+        ${owl(sess.status === 'good' ? (combo() >= 3 ? 'jump' : 'cheer') : sess.status === 'bad' || sess.status === 'reveal' ? 'think' : 'point', 'play-bonno')}
+        ${taalhulp() ? '<button class="navbtn round hear" id="hear" aria-label="Som nog een keer horen">🔊</button>' : ''}
         ${combo() >= 3 && sess.status === 'good' ? `<span class="combo">🔥 ${combo()} op rij!</span>` : ''}
       </div>
       ${sess.micHelp ? micHelpHtml() : ''}
