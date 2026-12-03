@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '1.2';
+const VERSION = '1.3';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -274,11 +274,13 @@ function confetti(n = 140) {
 let epoch = 0; // ongeldig maken van oude timers/callbacks bij elk nieuw scherm of nieuwe som
 let timerRAF = 0;
 let onKey = null;
-function go(screen, opts = {}) {
+let currentScreen = '';
+let go = function (screen, opts = {}) {
+  currentScreen = screen;
   epoch++; stopListening(); if (OFF && screen !== 'play') OFF.release(); if (synth) synth.cancel(); cancelAnimationFrame(timerRAF); onKey = null;
   SCREENS[screen](opts);
   window.scrollTo(0, 0);
-}
+};
 document.addEventListener('keydown', (e) => { if (onKey) onKey(e); });
 
 function topbar(title, back = 'home') {
@@ -367,7 +369,7 @@ const SCREENS = {
         ${hard.length ? `<button class="mode m-hard" id="hard"><span class="emoji">💪</span><b>Lastige sommen</b><span>${hard.length} ${hard.length === 1 ? 'som' : 'sommen'} die nog wat oefening nodig ${hard.length === 1 ? 'heeft' : 'hebben'}.</span></button>` : ''}
         <button class="mode m-stars" data-go="progress"><span class="emoji">🏆</span><b>Mijn sterren</b><span>Kijk hoe goed je alle tafels al kent.</span></button>
       </div>
-      <p class="center muted" style="font-size:13px;margin-top:24px">Tafelheld versie ${VERSION}</p>`;
+      <p class="center muted" style="font-size:13px;margin-top:24px">Tafelheld versie ${VERSION}${window.BUILD ? ' · ' + window.BUILD : ''}</p>`;
     if (installEvt) $('#install').hidden = false;
     // Grote installatiekaart: alleen in de browser (niet als de app al geïnstalleerd is).
     const card = $('#installcard');
@@ -919,6 +921,35 @@ function finishTest({ kind, score, total, wrong, secs, tables, stampOn, again })
   go('result', { score, total, wrong, grade, mode: 'oral', again: againFn });
 }
 
+/* ---------------- automatisch bijwerken ---------------- */
+// deploy.sh schrijft bij elke publicatie een nieuw bouwnummer in build.js en version.json.
+const BUSY = ['play', 'sheet', 'jufIntro'];
+let updateReady = false;
+async function checkUpdate() {
+  if (!window.BUILD || document.visibilityState !== 'visible') return;
+  try {
+    const r = await fetch('version.json', { cache: 'no-store' });
+    if (!r.ok) return;
+    const { build } = await r.json();
+    if (build && build !== window.BUILD) updateReady = true;
+  } catch { return; /* offline: later opnieuw */ }
+  applyUpdate();
+}
+function applyUpdate() {
+  if (!updateReady) return;
+  if (!BUSY.includes(currentScreen)) { location.reload(); return; }
+  if (!$('#updbar')) {
+    document.body.insertAdjacentHTML('beforeend', '<button id="updbar" class="updbar">✨ Er is een nieuwe versie. Tik om te verversen</button>');
+    $('#updbar').onclick = () => location.reload();
+  }
+}
+document.addEventListener('visibilitychange', checkUpdate);
+setInterval(checkUpdate, 30 * 60 * 1000);
+// Na een oefening terug op een rustig scherm: dan alsnog verversen.
+const _go = go;
+go = function (screen, opts) { _go(screen, opts); if (updateReady && !BUSY.includes(screen)) setTimeout(() => location.reload(), 300); };
+
 /* ---------------- start ---------------- */
 if (synth) synth.onvoiceschanged = () => {};
 go(!S.name ? 'name' : location.hash === '#instellingen' ? 'settings' : 'home');
+checkUpdate();
