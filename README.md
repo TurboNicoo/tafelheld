@@ -19,6 +19,5 @@ De app moet via **https** online staan (bijv. GitHub Pages, Netlify of Cloudflar
 - **Android (Chrome)**: menu ⋮ → "App installeren" / "Toevoegen aan startscherm".
 
 ## Spraak en privacy
-Standaard luistert de app **op het apparaat zelf** (Vosk, offline, Nederlands model in `vendor/`, Apache-2.0). Hij luistert alleen naar getallen. Er gaat geen geluid naar internet en het werkt in elke browser. De eerste keer wordt het model (±45 MB) gedownload en daarna bewaard.
-Bij ⚙️ kun je kiezen voor "Via de browser" (Chrome → Google, Edge → Microsoft, Safari → Apple, internet nodig). Faalt de ene herkenner, dan probeert de app automatisch de andere.
+Standaard (**Automatisch**) gebruikt de app de spraakherkenning van de browser (Chrome/Android → Google, Edge → Microsoft, Safari → Apple). Kan de browser niet luisteren of is de dienst onbereikbaar, dan valt de app terug op herkenning **op het apparaat zelf** (Vosk, offline, Nederlands model in `vendor/`, Apache-2.0, alleen getallen, eenmalig ±40 MB). Bij ⚙️ kun je een vaste keuze maken.
 Voortgang staat alleen in de browser van het apparaat (localStorage).

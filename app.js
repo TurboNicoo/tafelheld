@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '1.5';
+const VERSION = '1.6';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,7 +13,7 @@ const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const KEY = 'tafelheld-v1';
 const DEFAULTS = {
   name: '', stars: 0, stats: {}, tables: [2, 3, 4, 5], history: [], streak: 0, streakDay: null,
-  settings: { speak: true, sound: true, length: 10, testLength: 20, engine: 'offline' }, jufLevel: 1,
+  settings: { speak: true, sound: true, length: 10, testLength: 20, engine: 'auto', engineChosen: false }, jufLevel: 1,
 };
 let S = load();
 function load() {
@@ -146,10 +146,12 @@ function speak(text, cb) {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const OFF = window.OfflineSpeech && window.OfflineSpeech.supported() ? window.OfflineSpeech : null;
 // Welke spraakherkenning: 'offline' (op het apparaat, standaard) of 'browser' (Google/Microsoft/Apple).
+// Standaard (automatisch): de spraakherkenning van de browser; op het apparaat zelf als reserve.
 function engine() {
-  if (S.settings.engine === 'browser' && SR) return 'browser';
-  if (OFF) return 'offline';
-  return SR ? 'browser' : null;
+  const choice = S.settings.engineChosen ? S.settings.engine : 'auto';
+  if (choice === 'offline' && OFF) return 'offline';
+  if (choice === 'browser' && SR) return 'browser';
+  return SR ? 'browser' : OFF ? 'offline' : null;
 }
 const canListen = () => !!engine();
 let rec = null;
@@ -599,11 +601,12 @@ const SCREENS = {
           <p style="margin:0">Alle voortgang blijft op dit apparaat (geen account, geen cloud).</p>
           <div class="field">🎤 Luisteren
             <div class="seg" id="eng">
-              ${OFF ? `<button data-v="offline" class="${engine() === 'offline' ? 'on' : ''}">📱 Op dit apparaat (aanbevolen)</button>` : ''}
-              ${SR ? `<button data-v="browser" class="${engine() === 'browser' ? 'on' : ''}">🌐 Via de browser</button>` : ''}
+              <button data-v="auto" class="${!S.settings.engineChosen ? 'on' : ''}">✨ Automatisch (aanbevolen)</button>
+              ${SR ? `<button data-v="browser" class="${S.settings.engineChosen && S.settings.engine === 'browser' ? 'on' : ''}">🌐 Via de browser</button>` : ''}
+              ${OFF ? `<button data-v="offline" class="${S.settings.engineChosen && S.settings.engine === 'offline' ? 'on' : ''}">📱 Op dit apparaat</button>` : ''}
             </div>
           </div>
-          <p style="margin:0;font-size:15px" class="muted"><b>Op dit apparaat:</b> Uil luistert zelf, zonder internet. Er gaat geen geluid naar buiten. De eerste keer wordt eenmalig een luister-bestand van ±45 MB gedownload.<br>
+          <p style="margin:0;font-size:15px" class="muted"><b>Automatisch:</b> via de browser als die kan luisteren, anders op dit apparaat.<br><b>Op dit apparaat:</b> Uil luistert zelf, zonder internet. Er gaat geen geluid naar buiten. De eerste keer wordt eenmalig een luister-bestand van ±45 MB gedownload.<br>
           <b>Via de browser:</b> Chrome en Android sturen het geluid naar Google, Edge naar Microsoft, Safari naar Apple. Werkt alleen met internet.</p>
           <p style="margin:0" class="muted">Spraak: ${canListen() ? '✅ beschikbaar' : '❌ niet beschikbaar in deze browser (typen werkt wel)'} · Voorleesstem: ${nlVoice() ? '✅ ' + esc(nlVoice().name) : '⚠️ geen Nederlandse stem gevonden'}</p>
           <button class="btn ghost" id="testmic">🎤 Test de microfoon</button>
@@ -619,7 +622,7 @@ const SCREENS = {
       </div>`;
     let len = S.settings.length;
     let eng = engine();
-    $('#eng').querySelectorAll('button').forEach((b) => (b.onclick = () => { eng = b.dataset.v; S.settings.engine = eng; save(); $('#eng').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
+    $('#eng').querySelectorAll('button').forEach((b) => (b.onclick = () => { eng = b.dataset.v; S.settings.engine = eng; S.settings.engineChosen = eng !== 'auto'; save(); $('#eng').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
     $('#len').querySelectorAll('button').forEach((b) => (b.onclick = () => { len = +b.dataset.v; $('#len').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
     $('#save').onclick = () => {
       const v = $('#nm').value.trim(); if (v) S.name = v;
