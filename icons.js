@@ -57,6 +57,8 @@
     lock: `<path d="M22 28 V20 a10 10 0 0 1 20 0 V28" stroke="url(#ig-grey)" stroke-width="6" fill="none"/><rect x="14" y="27" width="36" height="28" rx="7" fill="url(#ig-gold)"/><circle cx="32" cy="39" r="4" fill="#7a4a00"/><rect x="30.5" y="40" width="3" height="8" rx="1.5" fill="#7a4a00"/>`,
     clock: `<circle cx="32" cy="35" r="23" fill="url(#ig-red)"/><circle cx="32" cy="35" r="17" fill="url(#ig-paper)"/><rect x="27" y="5" width="10" height="7" rx="2" fill="url(#ig-grey)"/>
       <path d="M32 35 V24 M32 35 L40 40" stroke="#2b2250" stroke-width="3.5" stroke-linecap="round"/><circle cx="32" cy="35" r="2.5" fill="#2b2250"/>${shine(20, 22, 4, 10, 2)}`,
+    bulb: `<path d="M32 6 C20 6 13 15 13 25 C13 33 18 37 22 42 C24 45 24 47 24 50 H40 C40 47 40 45 42 42 C46 37 51 33 51 25 C51 15 44 6 32 6Z" fill="url(#ig-gold)"/><path d="M24 50 H40 V55 C40 58 37 60 32 60 C27 60 24 58 24 55Z" fill="#9aa7b8"/><path d="M24 54 H40" stroke="#6b7789" stroke-width="2"/><path d="M26 18 C28 14 32 13 34 13" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".8"/>`,
+    book: `<path d="M8 12 C18 9 26 10 32 15 C38 10 46 9 56 12 V54 C46 51 38 52 32 57 C26 52 18 51 8 54Z" fill="url(#ig-pink)"/><path d="M32 15 V57" stroke="#fff" stroke-width="3" opacity=".7"/><circle cx="20" cy="28" r="6" fill="#ffd23f"/><path d="M42 22 l2 5 5 1 -4 3 1 5 -4 -3 -4 3 1 -5 -4 -3 5 -1z" fill="#fff"/><rect x="38" y="38" width="12" height="9" rx="2" fill="#5cd65c"/>`,
     sparkle: `<path d="M32 4 C34 24 40 30 60 32 C40 34 34 40 32 60 C30 40 24 34 4 32 C24 30 30 24 32 4Z" fill="url(#ig-gold)"/>`,
   };
   window.icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 64 64" aria-hidden="true"><g filter="url(#ig-sh)">${I[name] || ''}</g></svg>`;

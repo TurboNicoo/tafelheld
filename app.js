@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '3.8';
+const VERSION = '3.9';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -633,6 +633,8 @@ const SCREENS = {
         ${mission('mi-games wide', 'data-go="games"', 'wolkenbasis', 'games', 'Spelletjes', `${GAME_DEFS.filter(unlocked).length} van ${GAME_DEFS.length} spelletjes vrij`, 'Win bekers!', `<img class="mi-bonno" src="img/helden/${HERO()}-springen.webp" alt="">`)}
         ${mission('mi-cabinet', 'data-go="cabinet"', '', 'trophy', 'Prijzenkast', `${trophyCount()} van ${TROPHIES.length} bekers`, '', `<span class="mi-cup" data-cup="goud|⭐|0">${cupSVG('goud', '⭐')}</span>`)}
         ${mission('mi-medals', 'data-go="progress"', '', 'medal', 'Medailles', `${known} van 100 sommen`)}
+        ${mission('mi-tips', 'data-go="tips"', '', 'bulb', 'Tafeltrucs', 'Slimme ezelsbruggetjes', '', `<img class="mi-peek" src="img/helden/${HERO()}-denken.webp" alt="">`)}
+        ${mission('mi-album', 'data-go="album"', '', 'book', 'Stickerboek', `${stickerCount()} van ${STICKERS.length} stickers`, stickerNewToday() ? 'Nieuw!' : '')}
         ${hard.length ? mission('mi-hard wide', 'id="hard"', '', 'hard', 'Lastige sommen', `${hard.length} ${hard.length === 1 ? 'som' : 'sommen'} om nog even te oefenen`) : ''}
       </div>
       ${backupDue() ? '<p class="center" style="margin-top:20px"><button class="btn ghost bk-remind" data-go="settings">💾 Tijd voor een back-up (voor ouders)</button></p>' : ''}
@@ -1059,7 +1061,7 @@ function renderPlay() {
         ${combo() >= 3 && sess.status === 'good' ? `<span class="combo">🔥 ${combo()} op rij!</span>` : ''}
       </div>
       ${sess.micHelp ? micHelpHtml() : ''}
-      ${sess.showHint ? `<div class="hint">💡 ${hintQ(q)}</div>` : ''}
+      ${sess.showHint ? `<div class="hint">💡 ${hintQ(q)}${dotsHtml(q)}</div>` : ''}
       ${done ? `<div class="center"><button class="btn big green" id="next">${sess.i + 1 < sess.deck.length ? 'Volgende ➡️' : 'Klaar! 🎉'}</button></div>` : ''}
       ${!done && sess.useVoice && !sess.typed ? `
         <button class="mic" id="mic" aria-label="Zeg je antwoord">🎤</button>
