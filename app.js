@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '1.1';
+const VERSION = '1.2';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -298,9 +298,16 @@ let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault(); installEvt = e;
   const b = $('#install'); if (b) b.hidden = false;
-  const c = $('#installcard'); if (c) { c.hidden = false; $('#installbtn').hidden = false; $('#installtxt').textContent = 'Dan staat Uil gewoon tussen je apps, zonder website eromheen.'; }
+  const c = $('#installcard'); if (c && !isApp()) { c.hidden = false; $('#installbtn').hidden = false; $('#installtxt').textContent = 'Dan staat Uil gewoon tussen je apps, zonder website eromheen.'; }
 });
-window.addEventListener('appinstalled', () => { const c = $('#installcard'); if (c) c.hidden = true; });
+window.addEventListener('appinstalled', () => { S.installed = true; save(); const c = $('#installcard'); if (c) c.hidden = true; });
+// Draait Tafelheld als geïnstalleerde app? Dan nooit meer om installatie vragen.
+function isApp() {
+  const mode = ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay'].some((m) => matchMedia(`(display-mode: ${m})`).matches);
+  const launched = mode || navigator.standalone || document.referrer.startsWith('android-app://') || /[?&]bron=app/.test(location.search);
+  if (launched && !S.installed) { S.installed = true; save(); }
+  return launched || !!S.installed;
+}
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
@@ -346,6 +353,7 @@ const SCREENS = {
         <span style="font-size:36px">📲</span>
         <div style="flex:1;min-width:180px"><b style="font-size:19px">Installeer Tafelheld als app</b><div class="muted" id="installtxt">Dan staat Uil gewoon tussen je apps, zonder website eromheen.</div></div>
         <button class="btn green" id="installbtn">Installeren</button>
+        <button class="icon-btn" id="installx" aria-label="Niet meer tonen">✕</button>
       </div>
       <div class="hero">
         <div class="mascot"><img src="icons/icon-192.png" alt="Uil"></div>
@@ -362,9 +370,8 @@ const SCREENS = {
       <p class="center muted" style="font-size:13px;margin-top:24px">Tafelheld versie ${VERSION}</p>`;
     if (installEvt) $('#install').hidden = false;
     // Grote installatiekaart: alleen in de browser (niet als de app al geïnstalleerd is).
-    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     const card = $('#installcard');
-    if (!standalone && (installEvt || /Android/i.test(navigator.userAgent))) {
+    if (!isApp() && (installEvt || /Android/i.test(navigator.userAgent))) {
       card.hidden = false;
       if (!installEvt) {
         $('#installbtn').hidden = true;
@@ -373,6 +380,7 @@ const SCREENS = {
           : 'Tik rechtsboven op <b>⋮</b> en kies <b>App installeren</b> (of <b>Toevoegen aan startscherm → Installeren</b>).';
       }
     }
+    $('#installx').onclick = () => { S.installed = true; save(); card.hidden = true; };
     $('#installbtn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null; if (r.outcome === 'accepted') card.hidden = true; };
     $('#install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#install').hidden = true; };
     const h = $('#hard');

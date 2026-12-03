@@ -3,7 +3,7 @@
   "short_name": "Tafelheld",
   "description": "Oefen de tafels van 1 tot 10: rustig, hardop en als proeftoets.",
   "lang": "nl",
-  "start_url": "./",
+  "start_url": "./?bron=app",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
