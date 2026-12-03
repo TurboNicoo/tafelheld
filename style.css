@@ -869,3 +869,14 @@ body.rustig .qcard::before { display: none; }
 body.rustig .pad button { color: var(--ink) !important; box-shadow: 0 4px 0 #cfc8e8 !important; }
 body.rustig .classroom .kids { display: none; }
 body.rustig .rays { display: none; }
+
+/* Extra hulp: twee knoppen */
+.helpers { display: flex; flex-direction: column; gap: 4px; border-top: 2px dashed #e4dcff; padding-top: 10px; }
+.mi-say {
+  position: absolute; right: 8px; bottom: 8px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 24px;
+  background: #fff; box-shadow: 0 4px 0 rgba(20, 8, 70, .3); z-index: 2;
+}
+body.taal .mi-label { right: 60px; }
+body.taal .mi-chip { top: auto; bottom: 62px; }
+.hear { font-size: 26px; flex: none; }
+body.taal .bubble-fb { font-size: 22px; }

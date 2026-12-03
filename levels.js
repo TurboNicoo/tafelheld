@@ -35,7 +35,7 @@ function levelNow() {
   }
   return k;
 }
-const clockSecs = () => Math.round(LEVELS[levelNow()].secs * (S.settings.rustig ? 1.5 : 1));
+const clockSecs = () => Math.round(LEVELS[levelNow()].secs * (S.settings.taal ? 2 : 1));
 
 const pendingLevelUps = [];
 function checkLevel() {

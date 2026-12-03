@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '3.0';
+const VERSION = '3.1';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -200,11 +200,13 @@ function nlVoice() {
   const vs = synth.getVoices().filter((v) => /^nl/i.test(v.lang));
   return vs.find((v) => /nl-NL/i.test(v.lang) && /google|xander|claire|fenna|colette|microsoft/i.test(v.name)) || vs.find((v) => /nl-NL/i.test(v.lang)) || vs[0] || null;
 }
+// Taalhulp (bijv. bij TOS): alles langzaam voorlezen, korte zinnen, typen kan altijd, meer tijd.
+const taalhulp = () => !!(S.settings && S.settings.taal);
 function speak(text, cb) {
-  if (!S.settings.speak || !synth) { if (cb) cb(); return; }
+  if ((!S.settings.speak && !taalhulp()) || !synth) { if (cb) cb(); return; }
   synth.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'nl-NL'; u.rate = 0.95; u.pitch = 1.05;
+  u.lang = 'nl-NL'; u.rate = taalhulp() ? 0.78 : 0.95; u.pitch = 1.05;
   const v = nlVoice(); if (v) u.voice = v;
   let done = false;
   const fin = () => { if (done) return; done = true; if (cb) setTimeout(cb, 150); };
@@ -349,12 +351,27 @@ let timerRAF = 0;
 let onKey = null;
 let currentScreen = '';
 // Rustige weergave (bijv. TOS): body-klasse zet beweging, drukke plaatjes en confetti uit.
-function applyLook() { document.body.classList.toggle('rustig', !!(S.settings && S.settings.rustig)); }
+function applyLook() {
+  document.body.classList.toggle('rustig', !!(S.settings && S.settings.rustig));
+  document.body.classList.toggle('taal', taalhulp());
+}
+// Taalhulp: 🔊 op knoppen en de som nog een keer horen.
+app.addEventListener('click', (e) => {
+  const say = e.target.closest('[data-say]');
+  if (say) { e.stopPropagation(); e.preventDefault(); speak(say.dataset.say); return; }
+  if (e.target.closest('#hear') && sess) { const [x, y] = cur(); speak(`${x} keer ${y}`); }
+}, true);
 let go = function (screen, opts = {}) {
   currentScreen = screen; applyLook();
   epoch++; stopListening(); if (OFF && screen !== 'play') OFF.release(); if (synth) synth.cancel(); cancelAnimationFrame(timerRAF); onKey = null;
   SCREENS[screen](opts);
   window.scrollTo(0, 0);
+  // Taalhulp: Bonno zegt kort waar je bent.
+  if (taalhulp() && screen !== 'play') {
+    const t = $('.tb-title span');
+    if (screen === 'home' && !sessionStorage.getItem('tafelheld-hoi')) { sessionStorage.setItem('tafelheld-hoi', '1'); speak(`Hoi ${S.name}! Kies een missie.`); }
+    else if (t) speak(t.textContent);
+  }
 };
 document.addEventListener('keydown', (e) => { if (onKey) onKey(e); });
 // Terugknop van de telefoon: altijd terug naar het hoofdmenu (en vanaf het hoofdmenu de app uit).
@@ -418,7 +435,7 @@ const SCREENS = {
   // Nieuwe speler aanmaken
   name({ extra } = {}) {
     let av = AVATARS[Math.floor(Math.random() * AVATARS.length)];
-    let royal = null; let calm = false;
+    let royal = null; let calm = false; let taal = false;
     const draw = () => {
       app.innerHTML = `
         ${extra ? topbar('Nieuwe speler', 'who', 'plus') : ''}
@@ -431,14 +448,19 @@ const SCREENS = {
           <div class="avatars">${AVATARS.map((x) => `<button class="avbtn ${x === av ? 'on' : ''}" data-av="${x}" aria-label="${x}">${x}</button>`).join('')}</div>
           <p style="margin:0;font-weight:600">Wat wil jij later worden?</p>
           <div class="seg" id="royal"><button data-v="koning" class="${royal === 'koning' ? 'on' : ''}">👑 Tafelkoning</button><button data-v="koningin" class="${royal === 'koningin' ? 'on' : ''}">👑 Tafelkoningin</button></div>
-          <label class="switch rustig-switch" style="text-align:left"><span>🌿 Rustige weergave<small>Minder beweging en drukte, meer tijd. Fijn bij bijvoorbeeld TOS. Later te wijzigen bij ⚙️.</small></span><input type="checkbox" id="rustignew" ${calm ? 'checked' : ''}></label>
+          <div class="helpers">
+            <label class="switch rustig-switch" style="text-align:left"><span>🌿 Rustig beeld<small>Minder beweging en drukte. Fijn bij bijvoorbeeld CVI of als je snel afgeleid bent.</small></span><input type="checkbox" id="rustignew" ${calm ? 'checked' : ''}></label>
+            <label class="switch rustig-switch" style="text-align:left"><span>🗣️ Taalhulp<small>Bonno leest alles langzaam voor, korte zinnen, typen kan altijd en meer tijd. Fijn bij bijvoorbeeld TOS.</small></span><input type="checkbox" id="taalnew" ${taal ? 'checked' : ''}></label>
+            <small class="muted">Later te wijzigen bij ⚙️ Instellingen.</small>
+          </div>
           <button class="btn big" id="ok">Let's go! 🚀</button>
         </div>`;
       const inp = $('#nm');
       app.querySelectorAll('.avbtn').forEach((b) => (b.onclick = () => { const v = inp.value; av = b.dataset.av; draw(); $('#nm').value = v; }));
       $('#rustignew').onchange = (e) => { calm = e.target.checked; document.body.classList.toggle('rustig', calm); };
+      $('#taalnew').onchange = (e) => { taal = e.target.checked; };
       app.querySelectorAll('#royal button').forEach((b) => (b.onclick = () => { const v = $('#nm').value; royal = b.dataset.v; draw(); $('#nm').value = v; }));
-      const done = () => { const v = $('#nm').value.trim(); if (!v) { $('#nm').focus(); return; } newPlayer(v, av); S.royal = royal; S.settings.rustig = calm; save(); sessionStorage.setItem('tafelheld-gekozen', '1'); go('home'); };
+      const done = () => { const v = $('#nm').value.trim(); if (!v) { $('#nm').focus(); return; } newPlayer(v, av); S.royal = royal; S.settings.rustig = calm; S.settings.taal = taal; save(); sessionStorage.setItem('tafelheld-gekozen', '1'); go('home'); };
       $('#ok').onclick = done;
       $('#nm').onkeydown = (e) => { if (e.key === 'Enter') done(); };
     };
@@ -471,6 +493,7 @@ const SCREENS = {
       <span class="mi-ico">${icon(ico)}</span>
       ${chip ? `<em class="mi-chip">${chip}</em>` : ''}
       <span class="mi-label"><b>${title}</b><small>${sub}</small></span>
+      ${taalhulp() ? `<span class="mi-say" role="button" aria-label="Voorlezen" data-say="${esc(title.replace(/[!?.]$/, ''))}. ${esc(sub.replace(/<[^>]*>/g, ''))}">🔊</span>` : ''}
     </button>`;
     const modeCard = (cls, attrs, ico, title, sub, chip = '') => `<button class="mode ${cls}" ${attrs}>
       <span class="ico">${icon(ico)}</span><span class="mtxt"><b>${title}</b><span>${sub}</span>${chip ? `<em>${chip}</em>` : ''}</span><span class="arrow"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>`;
@@ -728,7 +751,11 @@ const SCREENS = {
           <div class="field">Jouw dier<div class="avatars" id="avs">${AVATARS.map((x) => `<button class="avbtn ${x === S.avatar ? 'on' : ''}" data-av="${x}" aria-label="${x}">${x}</button>`).join('')}</div></div>
           <label class="switch">🔊 Bonno leest de som voor<input type="checkbox" id="speak" ${S.settings.speak ? 'checked' : ''}></label>
           <label class="switch">🎵 Geluidjes<input type="checkbox" id="sound" ${S.settings.sound ? 'checked' : ''}></label>
-          <label class="switch rustig-switch"><span>🌿 Rustige weergave<small>Bijvoorbeeld voor kinderen met TOS of die snel afgeleid zijn: geen bewegende plaatjes, geen confetti, rustige kleuren, grotere letters en het klokje krijgt 1,5 keer zoveel tijd.</small></span><input type="checkbox" id="rustig" ${S.settings.rustig ? 'checked' : ''}></label>
+          <div class="helpers">
+            <h3>Extra hulp</h3>
+            <label class="switch rustig-switch"><span>🌿 Rustig beeld<small>Geen bewegende plaatjes en confetti, effen rustige kleuren en grotere sommen. Fijn bij bijvoorbeeld CVI of als je kind snel afgeleid is.</small></span><input type="checkbox" id="rustig" ${S.settings.rustig ? 'checked' : ''}></label>
+            <label class="switch rustig-switch"><span>🗣️ Taalhulp<small>Bonno leest alles langzaam voor, met 🔊 om het nog een keer te horen. Korte zinnen, typen kan altijd naast praten, en het klokje krijgt twee keer zoveel tijd. De plaatjes blijven, want die helpen juist. Fijn bij bijvoorbeeld TOS.</small></span><input type="checkbox" id="taal" ${S.settings.taal ? 'checked' : ''}></label>
+          </div>
           <div class="field">Sommen per oefenronde
             <div class="seg" id="len">${[5, 10, 15, 20].map((n) => `<button data-v="${n}" class="${S.settings.length === n ? 'on' : ''}">${n}</button>`).join('')}</div>
           </div>
@@ -766,7 +793,7 @@ const SCREENS = {
     $('#len').querySelectorAll('button').forEach((b) => (b.onclick = () => { len = +b.dataset.v; $('#len').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
     $('#save').onclick = () => {
       const v = $('#nm').value.trim(); if (v) S.name = v;
-      S.settings.speak = $('#speak').checked; S.settings.sound = $('#sound').checked; S.settings.length = len; S.settings.rustig = $('#rustig').checked; applyLook();
+      S.settings.speak = $('#speak').checked; S.settings.sound = $('#sound').checked; S.settings.length = len; S.settings.rustig = $('#rustig').checked; S.settings.taal = $('#taal').checked; applyLook();
       save(); go('home');
     };
     // Diagnose op het scherm (voor foutzoeken op telefoon/tablet).
@@ -845,7 +872,7 @@ function renderPlay() {
   const boxText = sess.status === 'reveal' ? a * t : sess.input || '?';
   const qHtml = `<div class="question"><span style="color:${color(t)}">${a}</span><span class="x">×</span><span style="color:${color(t)}">${t}</span><span class="x">=</span>
     <span class="answer-box ${sess.input ? 'filled' : ''}" id="box">${boxText}</span></div>`;
-  const showPad = !sess.useVoice || sess.typed;
+  const showPad = !sess.useVoice || sess.typed || taalhulp();
   const done = sess.status === 'good' || sess.status === 'reveal' || sess.status === 'exam-done';
 
   let stage;
@@ -875,6 +902,7 @@ function renderPlay() {
       ${stage}
       <div class="owlrow">
         ${owl(sess.status === 'good' ? 'cheer' : sess.status === 'bad' || sess.status === 'reveal' ? 'think' : 'happy', 'owl-sm')}
+        ${taalhulp() ? '<button class="navbtn round hear" id="hear" aria-label="Som nog een keer horen">🔊</button>' : ''}
         <div class="feedback bubble-fb ${sess.status === 'good' ? 'good' : sess.status === 'bad' || sess.status === 'reveal' ? 'bad' : ''}" id="fb">${sess.msg || IDLE[sess.i % IDLE.length]}</div>
         ${combo() >= 3 && sess.status === 'good' ? `<span class="combo">🔥 ${combo()} op rij!</span>` : ''}
       </div>
@@ -920,7 +948,7 @@ function setHeard(t) { sess.heard = t; const h = $('#heard'); if (h) h.textConte
 
 // Som voorlezen (indien aan) en daarna automatisch luisteren.
 function askOut() {
-  if (sess.mode === 'calm') return;
+  if (sess.mode === 'calm' && !taalhulp()) return;
   const my = epoch;
   const [a, t] = cur();
   const text = sess.mode === 'juf' ? `${S.name}, hoeveel is ${a} keer ${t}?` : `${a} keer ${t}`;
@@ -981,7 +1009,7 @@ function timeUp() {
   const [a, t] = cur();
   if (!sess.firstRecorded) { record(a, t, false); sess.firstRecorded = true; sess.results.push({ a, t, ok: false }); }
   sess.status = 'reveal';
-  sess.msg = `Geeft niks! ${a} × ${t} = ${a * t}. Zeg het maar even hardop na.`;
+  sess.msg = taalhulp() ? `${a} × ${t} = ${a * t}.` : `Geeft niks! ${a} × ${t} = ${a * t}. Zeg het maar even hardop na.`;
   sess.showHint = true;
   epoch++; renderPlay();
   speak(`Geeft niks. ${a} keer ${t} is ${a * t}.`);
