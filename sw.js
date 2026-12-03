@@ -1,5 +1,5 @@
 // Offline-cache: de app werkt zonder internet (behalve spraakherkenning in Chrome/Edge).
-const CACHE = 'tafelheld-v11';
+const CACHE = 'tafelheld-v12';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'numbers.js', 'speech.js', 'build.js', 'icons.js', 'trophy3d.js', 'vendor/three-lite.js', 'trophies.js', 'levels.js', 'games.js', 'main.js', 'img/helden/bonno-denken.webp', 'img/helden/bonno-juichen.webp', 'img/helden/bonno-springen.webp', 'img/helden/bonno-verdrietig.webp', 'img/helden/bonno-wijzen.webp', 'img/helden/bonno-zwaaien.webp', 'img/plek/klas.webp', 'img/plek/park.webp', 'img/plek/straat.webp', 'img/plek/toren.webp', 'img/plek/wolkenbasis.webp', 'manifest.webmanifest',
   'icons/favicon-64.png', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); self.skipWaiting(); });

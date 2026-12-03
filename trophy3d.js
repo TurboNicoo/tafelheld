@@ -183,7 +183,7 @@ export function snapshot(tier, emblem, locked = false, px = 160) {
 
 /* ---------- de 3D-prijzenkast ---------- */
 // items: [{id, tier, em, won}]; onPick(id)
-export function cabinetView(canvas, items, perRow, onPick) {
+export function cabinetView(canvas, items, perRow, onPick, opts = {}) {
   const r = makeRenderer(canvas, true);
   r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(); scene.environment = env(r);
@@ -234,6 +234,35 @@ export function cabinetView(canvas, items, perRow, onPick) {
     }
   });
   // Glazen deur (alleen een glans)
+  // Naambord op de kroonlijst
+  if (opts.name) {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 128;
+    const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#fff3b0'); gr.addColorStop(0.5, '#ffc61a'); gr.addColorStop(1, '#b37b00');
+    g.fillStyle = gr; g.beginPath(); g.roundRect(4, 4, 1016, 120, 40); g.fill();
+    g.lineWidth = 6; g.strokeStyle = '#8a5a00'; g.stroke();
+    g.fillStyle = '#5a3500'; g.font = '700 70px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(opts.name, 512, 68);
+    const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+    const plate = new T.Mesh(new T.PlaneGeometry(Math.min(W * 0.8, 4.2), Math.min(W * 0.8, 4.2) / 8), new T.MeshStandardMaterial({ map: tex, metalness: 0.5, roughness: 0.3 }));
+    plate.position.set(0, H + th + 0.1, 0.05 + (D + 0.3) / 2 + 0.01); cab.add(plate);
+  }
+  // Bonno bovenop de kast (plaatje dat altijd naar je toe kijkt)
+  const BH = opts.bonno ? 2.3 : 0;
+  let bonno = null;
+  if (opts.bonno) {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0);
+      const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+      const w = BH * img.width / img.height;
+      bonno = new T.Mesh(new T.PlaneGeometry(w, BH), new T.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.4, toneMapped: false }));
+      bonno.position.set(W / 2 - w / 2 + 0.1, H + th + 0.25 + BH / 2, 0.2);
+      bonno.userData.y = bonno.position.y;
+      cab.add(bonno);
+    };
+    img.src = opts.bonno;
+  }
   const glass = new T.Mesh(new T.PlaneGeometry(W, H), new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0, metalness: 0, transparent: true, opacity: 0.06, clearcoat: 1 }));
   glass.position.set(0, H / 2, D / 2 + 0.02); cab.add(glass);
 
@@ -244,7 +273,7 @@ export function cabinetView(canvas, items, perRow, onPick) {
     if (cw === w && ch === h) return;
     w = cw; h = ch; r.setSize(w, h, false); cam.aspect = w / h;
     const vfov = (cam.fov * Math.PI) / 180;
-    const needH = (H + 1.1) / 2 / Math.tan(vfov / 2);
+    const needH = (H + BH + 1.1) / 2 / Math.tan(vfov / 2);
     const needW = (W + 1.0) / 2 / (Math.tan(vfov / 2) * cam.aspect);
     dist = Math.max(needH, needW) + D / 2;
     cam.updateProjectionMatrix();
@@ -278,8 +307,10 @@ export function cabinetView(canvas, items, perRow, onPick) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     size();
     yaw += (target - yaw) * Math.min(1, dt * 5);
-    cam.position.set(Math.sin(yaw) * dist, H / 2 + Math.sin(pitch) * dist, Math.cos(yaw) * dist);
-    cam.lookAt(0, H / 2 - 0.05, 0);
+    const cy = (H + BH) / 2;
+    cam.position.set(Math.sin(yaw) * dist, cy + Math.sin(pitch) * dist, Math.cos(yaw) * dist);
+    cam.lookAt(0, cy - 0.05, 0);
+    if (bonno) { bonno.rotation.y = yaw; bonno.position.y = bonno.userData.y + Math.abs(Math.sin(now / 420)) * 0.12; }
     const t = now / 1000;
     for (const tro of trophies) {
       const u = tro.userData;

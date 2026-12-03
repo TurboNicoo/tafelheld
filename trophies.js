@@ -139,7 +139,7 @@ function trophyModal(t, { fresh }) {
     <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="${esc(t.name)}">
       <div class="modal-card tier-${t.tier}">
         ${fresh ? `<div class="ribbon">Nieuwe beker!</div>` : ''}
-        <div class="spin-stage" id="spinstage"></div>
+        <div class="spin-wrap"><div class="spin-stage" id="spinstage"></div><img class="spin-bonno" src="img/helden/bonno-juichen.webp" alt="Bonno juicht"></div>
         <h2>${esc(t.name)}</h2>
         <p class="tier-label">${t.tier === 'diamant' ? '💎 Diamanten beker' : t.tier[0].toUpperCase() + t.tier.slice(1) + 'en beker'}</p>
         <p style="margin:0">${esc(t.how)}</p>
@@ -161,14 +161,39 @@ function showNextTrophy() {
 }
 
 /* ---------- de 3D-prijzenkast ---------- */
-SCREENS.cabinet = function () {
+// Bonno's tip: de eerstvolgende beker die je kunt halen.
+function nextCupHint() {
+  const order = { brons: 0, zilver: 1, goud: 2, diamant: 3 };
+  const open = TROPHIES.filter((t) => !S.trophies[t.id] && (!t.game || unlocked(GAME_DEFS.find((d) => d.id === t.game))));
+  open.sort((x, y) => order[x.tier] - order[y.tier]);
+  return open[0];
+}
+SCREENS.cabinet = function ({ tab } = {}) {
+  tab = tab || sessionStorage.getItem('tafelheld-kast') || 'oefen';
+  sessionStorage.setItem('tafelheld-kast', tab);
   const n = trophyCount();
+  const list = TROPHIES.filter((t) => (tab === 'spel' ? !!t.game : !t.game));
+  const cnt = (arr) => arr.filter((t) => S.trophies[t.id]).length;
+  const oef = TROPHIES.filter((t) => !t.game); const spel = TROPHIES.filter((t) => t.game);
   const perShelf = innerWidth < 600 ? 4 : 5;
-  const rows = Math.ceil(TROPHIES.length / perShelf);
+  const rows = Math.ceil(list.length / perShelf);
+  const hint = nextCupHint();
+  const say = n === 0 ? `Hoi ${esc(S.name)}! Deze kast is nog leeg. Zullen we hem samen vullen?`
+    : n === TROPHIES.length ? `WAUW ${esc(S.name)}! Alle ${n} bekers! Jij bent een echte kampioen!`
+      : `Wauw ${esc(S.name)}, al <b>${n}</b> ${n === 1 ? 'beker' : 'bekers'}!`;
   app.innerHTML = `
     ${topbar('Mijn prijzenkast', 'home', 'trophy')}
-    <p class="lead center">Je hebt <b>${n}</b> van de <b>${TROPHIES.length}</b> bekers. Tik op een beker!</p>
+    <div class="cab-hero">
+      <div class="cab-rays"></div>
+      <img src="img/helden/bonno-wijzen.webp" alt="Bonno">
+      <div class="speech">${say}${hint ? `<br><span class="hint-next">Volgende beker: <b>${esc(hint.name)}</b><br>${esc(hint.how)}</span>` : ''}</div>
+    </div>
+    <div class="cab-tabs">
+      <button class="${tab === 'oefen' ? 'on' : ''}" data-tab="oefen">${icon('medal')}<span>Oefenbekers</span><em>${cnt(oef)}/${oef.length}</em></button>
+      <button class="${tab === 'spel' ? 'on' : ''}" data-tab="spel">${icon('games')}<span>Spelbekers</span><em>${cnt(spel)}/${spel.length}</em></button>
+    </div>
     <div class="cab3d-wrap" id="cabwrap"><div class="cab3d-loading">${owl('happy', 'owl-sm')}<span>De kast gaat open…</span></div></div>
+    <p class="center lead" style="margin-top:10px">Tik op een beker om hem te bekijken. Sleep opzij om de kast te draaien.</p>
     <div class="cab-legend">
       ${['brons', 'zilver', 'goud', 'diamant'].map((tier) => {
         const all = TROPHIES.filter((t) => t.tier === tier);
@@ -177,6 +202,7 @@ SCREENS.cabinet = function () {
       }).join('')}
     </div>
     <div class="center" style="margin-top:16px"><button class="btn big" data-go="games">${icon('games')} Speel en win bekers</button></div>`;
+  app.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => go('cabinet', { tab: b.dataset.tab })));
   const wrap = $('#cabwrap');
   const pick = (id) => {
     const t = TROPHIES.find((x) => x.id === id);
@@ -185,18 +211,18 @@ SCREENS.cabinet = function () {
   };
   load3D().then((m) => {
     if (!wrap.isConnected) return;
-    if (m) {
+    if (m && !S.settings.rustig) {
       try {
         const c = document.createElement('canvas'); c.className = 'cab3d';
-        // Verhouding van de kast: breedte/hoogte volgt uit aantal vakken.
-        const W = perShelf * 1.25 + 1.5; const H = rows * 1.75 + 1.6;
+        const W = perShelf * 1.25 + 1.5; const H = rows * 1.75 + 1.6 + 2.3;
         c.style.aspectRatio = `${W} / ${H}`;
         wrap.innerHTML = ''; wrap.appendChild(c);
-        m.cabinetView(c, TROPHIES.map((t) => ({ id: t.id, tier: t.tier, em: t.em, won: !!S.trophies[t.id] })), perShelf, pick);
+        m.cabinetView(c, list.map((t) => ({ id: t.id, tier: t.tier, em: t.em, won: !!S.trophies[t.id] })), perShelf, pick,
+          { name: `${S.name}s prijzenkast`, bonno: n ? 'img/helden/bonno-juichen.webp' : 'img/helden/bonno-zwaaien.webp' });
         return;
       } catch { /* val terug op 2D */ }
     }
-    wrap.innerHTML = `<div class="cups flat">${TROPHIES.map((t) => `<button class="cup-slot ${S.trophies[t.id] ? 'won' : 'locked'}" data-id="${t.id}">${cup3D(t.tier, t.em, !S.trophies[t.id], 3)}</button>`).join('')}</div>`;
+    wrap.innerHTML = `<div class="cups flat">${list.map((t) => `<button class="cup-slot ${S.trophies[t.id] ? 'won' : 'locked'}" data-id="${t.id}">${cup3D(t.tier, t.em, !S.trophies[t.id], 3)}</button>`).join('')}</div>`;
     wrap.querySelectorAll('.cup-slot').forEach((b) => (b.onclick = () => pick(b.dataset.id)));
   });
 };

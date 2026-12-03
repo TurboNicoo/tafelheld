@@ -961,3 +961,22 @@ body.taal .bubble-fb { font-size: 22px; }
 body.rustig .gscene, body.rustig .sky-base { background-image: none !important; background: #dfe9ff; }
 body.rustig .balloon-sky { background-image: none !important; }
 body.rustig .gtitle { color: var(--ink); }
+
+/* =================== Prijzenkast met Bonno =================== */
+.cab-hero { position: relative; display: flex; align-items: flex-end; gap: 10px; padding: 12px 14px 0; border-radius: 26px; overflow: hidden; margin-bottom: 14px;
+  background: linear-gradient(180deg, #ffcf3f, #f5a400); border: 4px solid #fff; box-shadow: 0 7px 0 rgba(20, 8, 70, .3); }
+.cab-rays { position: absolute; inset: -80%; background: repeating-conic-gradient(rgba(255, 255, 255, .28) 0 10deg, transparent 10deg 20deg); animation: spin360 30s linear infinite; }
+.cab-hero img { position: relative; height: 150px; flex: none; filter: drop-shadow(0 8px 8px rgba(120, 60, 0, .4)); }
+.cab-hero .speech { position: relative; margin: 0 0 14px; flex: 1; font-size: 16px; }
+.hint-next { display: inline-block; margin-top: 6px; font-size: 14px; color: var(--ink-soft); }
+.hint-next b { color: #c47a00; }
+.cab-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.cab-tabs button { display: flex; align-items: center; gap: 6px; border: 0; padding: 10px 12px; border-radius: 20px; background: rgba(255, 255, 255, .15); color: #fff; font-weight: 600; font-size: 16px; }
+.cab-tabs button .ic { width: 30px; height: 30px; flex: none; }
+.cab-tabs button em { margin-left: auto; font-style: normal; background: rgba(0, 0, 0, .2); padding: 2px 8px; border-radius: 999px; font-size: 13px; }
+.cab-tabs button.on { background: #fff; color: var(--ink); box-shadow: 0 5px 0 rgba(20, 8, 70, .3); }
+.cab-tabs button.on em { background: #ffe27a; color: #6b4100; }
+.spin-wrap { position: relative; }
+.spin-bonno { position: absolute; left: -64px; bottom: 0; height: 150px; animation: hop 1.2s ease-in-out infinite; }
+body.rustig .cab-rays { display: none; }
+body.rustig .spin-bonno { animation: none; }
