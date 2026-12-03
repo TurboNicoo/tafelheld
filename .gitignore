@@ -1,3 +1,10 @@
 .DS_Store
 *.wav
 dist/
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
