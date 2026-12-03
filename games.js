@@ -14,7 +14,20 @@ const gameLv = () => levelNow(); // 0..4: moeilijkheid volgt je niveau
 const unlocked = (d) => levelNow() + 1 >= d.lv;
 const gameTables = () => (S.tables && S.tables.length ? S.tables : LEVELS[levelNow()].tables);
 let qShown = performance.now();
-const nextQ = (prev) => { qShown = performance.now(); let q; let n = 0; do { q = makeDeck(gameTables(), 1)[0]; } while (prev && q[0] === prev[0] && q[1] === prev[1] && ++n < 5); return q; };
+// keerOnly: voor spellen die alleen met keersommen werken (Wat mist er?)
+const nextQ = (prev, keerOnly) => {
+  qShown = performance.now(); let q; let n = 0;
+  do { q = makeDeck(gameTables(), 1, keerOnly ? gameTables().flatMap((t) => Array.from({ length: 10 }, (_, i) => [i + 1, t])) : null)[0]; } while (prev && q[0] === prev[0] && q[1] === prev[1] && q[2] === prev[2] && ++n < 5);
+  return q;
+};
+// Foute antwoorden voor een som; bij delen liggen ze rond de uitkomst.
+function wrongsQ(q, n) {
+  if (!isDiv(q)) return wrongs(q[0], q[1], n);
+  const a = q[0]; const set = new Set();
+  for (const c of [a + 1, a - 1, a + 2, a - 2, q[1], a + 3, a * 2, a - 3].sort(() => Math.random() - 0.5)) { if (c > 0 && c !== a && c <= 20) set.add(c); if (set.size >= n) break; }
+  let k = 4; while (set.size < n) { if (a + k !== a) set.add(a + k); k++; }
+  return [...set];
+}
 // Geloofwaardige foute antwoorden; op hogere niveaus liggen ze dichter bij het goede antwoord.
 function wrongs(a, t, n) {
   const ans = a * t; const set = new Set();
@@ -70,10 +83,12 @@ SCREENS.games = function () {
         <div class="card stack">
           <h3>Met welke tafels speel je?</h3>
           <div class="tables">${Array.from({ length: 10 }, (_, i) => i + 1).map((t) => `<button class="tchip ${sel.has(t) ? 'on' : ''}" data-t="${t}" style="${sel.has(t) ? `background:${color(t)}` : `color:${color(t)}`}">${t}</button>`).join('')}</div>
+          ${opSeg()}
         </div>
         <div class="games">${GAME_DEFS.map(card).join('')}</div>
       </div>`;
     app.querySelectorAll('.tchip').forEach((b) => (b.onclick = () => { const t = +b.dataset.t; if (sel.has(t) && sel.size > 1) sel.delete(t); else sel.add(t); S.tables = [...sel].sort((x, y) => x - y); save(); draw(); }));
+    app.querySelectorAll('#op button').forEach((b) => (b.onclick = () => { S.op = b.dataset.v; save(); draw(); }));
     app.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => go(b.dataset.play)));
     app.querySelectorAll('.gcard.locked').forEach((b) => (b.onclick = () => toast(`🔒 Ga eerst naar niveau ${GAME_DEFS.find((d) => b.classList.contains(GAME_INFO[d.id].cls)).lv}. Bekijk je niveau op het hoofdscherm!`)));
     fillCupImages(app);
@@ -149,16 +164,16 @@ SCREENS.balloon = function () {
   let score = 0; let q = nextQ(); let missed = false; let sinceRight = 0; let run = 0; let bestRun = 0; let over = false;
   const BCOL = ['#ff5d73', '#ff8a3d', '#ffc53d', '#5cd65c', '#2ec4b6', '#3da5ff', '#8b6cff', '#f0479f'];
   app.innerHTML = `${gameHeader('balloon', '🎈 0')}
-    <div class="gq" id="gq">${q[0]} × ${q[1]} = ?</div>
+    <div class="gq" id="gq">${qText(q)} = ?</div>
     <div class="balloon-sky" id="sky" style="background-image:linear-gradient(180deg,rgba(143,211,255,.2),rgba(255,255,255,.1)),url(img/plek/park.webp)">
       <img class="gbonno" id="gbonno" src="img/helden/${HERO()}-wijzen.webp" alt="${heroName()}"></div>`;
   const sky = $('#sky');
-  const showQ = () => { $('#gq').textContent = `${q[0]} × ${q[1]} = ?`; $('#gq').classList.remove('flash'); void $('#gq').offsetWidth; $('#gq').classList.add('flash'); };
+  const showQ = () => { $('#gq').textContent = `${qText(q)} = ?`; $('#gq').classList.remove('flash'); void $('#gq').offsetWidth; $('#gq').classList.add('flash'); };
   const spawn = () => {
     if (my !== epoch || over) return;
-    const ans = q[0] * q[1];
+    const ans = qAns(q);
     const right = sinceRight >= 2 || Math.random() < 0.36;
-    const val = right ? ans : rand(wrongs(q[0], q[1], 4));
+    const val = right ? ans : rand(wrongsQ(q, 4));
     sinceRight = right ? 0 : sinceRight + 1;
     const b = document.createElement('button');
     b.className = 'balloon'; b.dataset.v = val;
@@ -173,15 +188,15 @@ SCREENS.balloon = function () {
     b.onpointerdown = (e) => {
       e.preventDefault();
       if (over || b.classList.contains('pop')) return;
-      if (+b.dataset.v === q[0] * q[1]) {
+      if (+b.dataset.v === qAns(q)) {
         b.classList.add('pop'); sGood(); bonnoReact(true); score++; run++; bestRun = Math.max(bestRun, run);
-        if (!missed) record(q[0], q[1], true, performance.now() - qShown);
+        if (!missed) record(q[0], q[1], true, performance.now() - qShown, q[2]);
         $('#gscore').textContent = '🎈 ' + score;
         q = nextQ(q); missed = false; sinceRight = 2; showQ();
         setTimeout(() => b.remove(), 300);
       } else {
         b.classList.add('wrong'); sBad(); bonnoReact(false); run = 0;
-        if (!missed) { record(q[0], q[1], false); missed = true; }
+        if (!missed) { record(q[0], q[1], false, undefined, q[2]); missed = true; }
         setTimeout(() => b.remove(), 450);
       }
     };
@@ -247,18 +262,18 @@ SCREENS.rocket = function () {
     <div class="gq" id="gq"></div>
     <div class="choices ${nOpts() > 4 ? 'six' : ''}" id="choices"></div>`;
   const draw = () => {
-    const ans = q[0] * q[1];
-    const opts = [ans, ...wrongs(q[0], q[1], nOpts() - 1)].sort(() => Math.random() - 0.5);
-    $('#gq').textContent = `${q[0]} × ${q[1]} = ?`;
+    const ans = qAns(q);
+    const opts = [ans, ...wrongsQ(q, nOpts() - 1)].sort(() => Math.random() - 0.5);
+    $('#gq').textContent = `${qText(q)} = ?`;
     $('#choices').innerHTML = opts.map((o, k) => `<button class="choice c${k % 4}" data-v="${o}">${o}</button>`).join('');
     app.querySelectorAll('.choice').forEach((b) => (b.onclick = () => pick(b)));
   };
   const pick = (b) => {
     if (over || my !== epoch) return;
-    const ans = q[0] * q[1];
+    const ans = qAns(q);
     if (+b.dataset.v === ans) {
       sGood(); score++; run++; bestRun = Math.max(bestRun, run);
-      if (!missed) record(q[0], q[1], true, performance.now() - qShown);
+      if (!missed) record(q[0], q[1], true, performance.now() - qShown, q[2]);
       $('#gscore').textContent = '🦸 ' + score; $('#alt').textContent = 'Hoogte: ' + score;
       const sp = $('#space'); sp.style.setProperty('--h', Math.min(1, score / 22)); sp.classList.remove('boost'); void sp.offsetWidth; sp.classList.add('boost');
       const s = SIGHTS.find((x) => x[0] === score);
@@ -266,7 +281,7 @@ SCREENS.rocket = function () {
       q = nextQ(q); missed = false; draw();
     } else {
       sBad(); run = 0;
-      if (!missed) { record(q[0], q[1], false); missed = true; }
+      if (!missed) { record(q[0], q[1], false, undefined, q[2]); missed = true; }
       b.classList.add('wrong'); b.disabled = true;
       $('#rocket').classList.remove('shake'); void $('#rocket').offsetWidth; $('#rocket').classList.add('shake');
     }
@@ -294,13 +309,13 @@ function choiceGame(g, { scene, make, sceneHtml = '', onRight }) {
     if (over || my !== epoch) return;
     if (o.ok) {
       sGood(); bonnoReact(true); score++; run++; bestRun = Math.max(bestRun, run);
-      if (!missed && cur.fact) record(cur.fact[0], cur.fact[1], true, performance.now() - qShown);
+      if (!missed && cur.fact) record(cur.fact[0], cur.fact[1], true, performance.now() - qShown, cur.fact[2]);
       $('#gscore').textContent = `${GAME_EM[g]} ${score}`;
       if (onRight) onRight(score);
       draw();
     } else {
       sBad(); bonnoReact(false); run = 0;
-      if (!missed && cur.fact) { record(cur.fact[0], cur.fact[1], false); }
+      if (!missed && cur.fact) { record(cur.fact[0], cur.fact[1], false, undefined, cur.fact[2]); }
       missed = true;
       b.classList.add('wrong'); b.disabled = true;
       if (cur.opts.length === 2) setTimeout(() => { if (my === epoch && !over) draw(); }, 600); // waar/niet waar: meteen door
@@ -318,9 +333,9 @@ SCREENS.truefalse = function () {
     make: () => {
       const q = nextQ(prev); prev = q;
       const truth = Math.random() < 0.5;
-      const shown = truth ? q[0] * q[1] : rand(wrongs(q[0], q[1], 3));
+      const shown = truth ? qAns(q) : rand(wrongsQ(q, 3));
       return {
-        q: `${q[0]} × ${q[1]} = <span class="tf-ans">${shown}</span>`,
+        q: `${qText(q)} = <span class="tf-ans">${shown}</span>`,
         fact: q,
         opts: [{ label: '✓ Waar', ok: truth, cls: 'yes' }, { label: '✗ Niet waar', ok: !truth, cls: 'no' }],
       };
@@ -335,7 +350,7 @@ SCREENS.missing = function () {
     scene: 'klas',
     sceneHtml: '<span class="chalk" id="chalk"></span>',
     make: () => {
-      const q = nextQ(prev); prev = q; const [a, t] = q;
+      const q = nextQ(prev, true); prev = q; const [a, t] = q;
       const hideA = Math.random() < 0.5;
       const ans = hideA ? a : t;
       const set = new Set([ans]); while (set.size < nOpts()) { const v = 1 + Math.floor(Math.random() * 10); set.add(v); }
@@ -389,17 +404,17 @@ SCREENS.sprint = function () {
     <div class="sprint-top"><img class="gbonno static" id="gbonno" src="img/helden/${HERO()}-wijzen.webp" alt="${heroName()}">
       <div class="card qcard"><div class="question"><span id="sq"></span><span class="x">=</span><span class="answer-box" id="sbox">?</span></div></div></div>
     <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-d="${d}">${d}</button>`).join('')}<button class="del" data-d="del">⌫</button><button data-d="0">0</button><button class="ok" data-d="ok">✓</button></div>`;
-  const show = () => { $('#sq').textContent = `${q[0]} × ${q[1]}`; input = ''; $('#sbox').textContent = '?'; $('#sbox').className = 'answer-box'; };
+  const show = () => { $('#sq').textContent = `${qText(q)}`; input = ''; $('#sbox').textContent = '?'; $('#sbox').className = 'answer-box'; };
   const check = () => {
-    const ans = q[0] * q[1];
+    const ans = qAns(q);
     if (+input === ans) {
       sGood(); bonnoReact(true); score++; run++; bestRun = Math.max(bestRun, run);
-      if (!missed) record(q[0], q[1], true, performance.now() - qShown);
+      if (!missed) record(q[0], q[1], true, performance.now() - qShown, q[2]);
       $('#gscore').textContent = '⚡ ' + score; $('#sbox').classList.add('ok');
       q = nextQ(q); missed = false; setTimeout(() => { if (my === epoch && !over) show(); }, 250);
     } else {
       sBad(); bonnoReact(false); run = 0;
-      if (!missed) { record(q[0], q[1], false); missed = true; }
+      if (!missed) { record(q[0], q[1], false, undefined, q[2]); missed = true; }
       $('#sbox').classList.add('bad'); setTimeout(() => { if (my === epoch && !over) { input = ''; $('#sbox').textContent = '?'; $('#sbox').className = 'answer-box'; } }, 450);
     }
   };
@@ -408,7 +423,7 @@ SCREENS.sprint = function () {
     if (d === 'del') input = input.slice(0, -1);
     else if (d === 'ok') { if (input) check(); return; } else if (input.length < 3) input += d;
     $('#sbox').textContent = input || '?';
-    if (input.length >= String(q[0] * q[1]).length) check();
+    if (input.length >= String(qAns(q)).length) check();
   };
   app.querySelectorAll('.pad button').forEach((b) => (b.onpointerdown = (e) => { e.preventDefault(); key(b.dataset.d); }));
   onKey = (e) => { if (/^[0-9]$/.test(e.key)) key(e.key); else if (e.key === 'Backspace') key('del'); else if (e.key === 'Enter') key('ok'); };

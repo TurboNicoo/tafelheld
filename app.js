@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '3.6.1';
+const VERSION = '3.7';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -99,15 +99,29 @@ function save() {
 }
 
 // ms = bedenktijd; goed binnen de tijd van het klokje van je niveau telt als "snel goed" (f).
-function record(a, t, ok, ms) {
-  const k = a + 'x' + t;
+/* Een som is [a, t] (a × t) of [a, t, 'd'] (deelsom: a·t : t = a). */
+const isDiv = (q) => q[2] === 'd';
+const qAns = (q) => (isDiv(q) ? q[0] : q[0] * q[1]);
+const qText = (q) => (isDiv(q) ? `${q[0] * q[1]} : ${q[1]}` : `${q[0]} × ${q[1]}`);
+const qSay = (q) => (isDiv(q) ? `${q[0] * q[1]} gedeeld door ${q[1]}` : `${q[0]} keer ${q[1]}`);
+const qKey = (a, t, op) => (op === 'd' ? 'd' : '') + a + 'x' + t;
+// Deeltafels: vrij vanaf niveau 4 (groep 5), of eerder als een ouder ze aanzet.
+const canDivide = () => levelNow() >= 3 || !!(S.settings && S.settings.deelVrij);
+const OPS = () => (canDivide() ? ({ x: ['x'], d: ['d'], mix: ['x', 'd'] }[S.op || 'x'] || ['x']) : ['x']);
+function opSeg(id = 'op') {
+  if (!canDivide()) return '';
+  const cur = S.op || 'x';
+  return `<div class="seg opseg" id="${id}">${[['x', '✖️ Keer'], ['d', '➗ Delen'], ['mix', '🔀 Allebei']].map(([v, l]) => `<button data-v="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+}
+function record(a, t, ok, ms, op) {
+  const k = qKey(a, t, op);
   const s = S.stats[k] || (S.stats[k] = { r: 0, w: 0, c: 0, last: null });
   if (ok) { s.r++; s.c++; if (ms != null && ms <= clockSecs() * 1000) s.f = 1; } else { s.w++; s.c = 0; s.f = 0; }
   s.last = ok ? 1 : 0;
   save();
 }
-function factState(a, t) {
-  const s = S.stats[a + 'x' + t];
+function factState(a, t, op) {
+  const s = S.stats[qKey(a, t, op)];
   if (!s) return 'new';
   if (s.last === 0) return 'bad';
   if (s.c >= 2) return 'good';
@@ -117,10 +131,11 @@ function mastery(t) { let n = 0; for (let a = 1; a <= 10; a++) if (factState(a, 
 function hardFacts() {
   const out = [];
   for (const [k, s] of Object.entries(S.stats)) {
-    const [a, t] = k.split('x').map(Number);
-    if (s.last === 0 || (s.w > 0 && s.c < 2)) out.push([a, t, s.w]);
+    const d = k[0] === 'd';
+    const [a, t] = k.replace('d', '').split('x').map(Number);
+    if (s.last === 0 || (s.w > 0 && s.c < 2)) out.push([a, t, s.w, d]);
   }
-  return out.sort((x, y) => y[2] - x[2]).map(([a, t]) => [a, t]);
+  return out.sort((x, y) => y[2] - x[2]).map(([a, t, , d]) => (d ? [a, t, 'd'] : [a, t]));
 }
 function touchStreak() {
   const today = new Date().toDateString();
@@ -132,21 +147,22 @@ function touchStreak() {
 }
 
 /* ---------------- sommen kiezen ---------------- */
-function weight([a, t]) {
-  const s = S.stats[a + 'x' + t];
+function weight([a, t, op]) {
+  const s = S.stats[qKey(a, t, op)];
   if (!s) return 2;
   let w = 1 + Math.min(s.w, 5) * 0.8 - Math.min(s.c, 4) * 0.2;
   if (s.last === 0) w += 2;
   return Math.max(0.3, w);
 }
 function makeDeck(tables, n, pool) {
-  pool = pool || tables.flatMap((t) => Array.from({ length: 10 }, (_, i) => [i + 1, t]));
+  const ops = OPS();
+  pool = pool || tables.flatMap((t) => Array.from({ length: 10 }, (_, i) => ops.map((o) => (o === 'd' ? [i + 1, t, 'd'] : [i + 1, t]))).flat());
   const deck = [];
   let cand = [];
   while (deck.length < n) {
     if (!cand.length) cand = pool.slice();
     const prev = deck[deck.length - 1];
-    let opts = cand.filter((q) => !prev || q[0] !== prev[0] || q[1] !== prev[1]);
+    let opts = cand.filter((q) => !prev || q[0] !== prev[0] || q[1] !== prev[1] || q[2] !== prev[2]);
     if (!opts.length) opts = cand;
     const total = opts.reduce((s, q) => s + weight(q), 0);
     let r = Math.random() * total;
@@ -158,6 +174,15 @@ function makeDeck(tables, n, pool) {
   return deck;
 }
 
+function hintQ(q) {
+  const [a, t] = q;
+  if (!isDiv(q)) return hint(a, t);
+  const n = a * t;
+  if (t === 1) return `Delen door 1 verandert niks: ${n} : 1 = ${n}.`;
+  if (t === 10) return `Delen door 10: haal de 0 eraf. ${n} wordt ${a}.`;
+  if (t === 2) return `Delen door 2 is de helft. De helft van ${n} is ${a}.`;
+  return `Denk aan de keersom: hoeveel keer ${t} is ${n}? Tel met sprongen: ${Array.from({ length: Math.min(a, 4) }, (_, i) => (i + 1) * t).join(', ')}${a > 4 ? '…' : ''}`;
+}
 function hint(a, t) {
   const ans = a * t;
   if (a === 1) return `1 keer ${t} is gewoon ${t}.`;
@@ -364,7 +389,7 @@ function applyLook() {
 app.addEventListener('click', (e) => {
   const say = e.target.closest('[data-say]');
   if (say) { e.stopPropagation(); e.preventDefault(); speak(say.dataset.say); return; }
-  if (e.target.closest('#hear') && sess) { const [x, y] = cur(); speak(`${x} keer ${y}`); }
+  if (e.target.closest('#hear') && sess) speak(qSay(cur()));
 }, true);
 let go = function (screen, opts = {}) {
   currentScreen = screen; applyLook();
@@ -400,6 +425,57 @@ function heroPicker(cur) {
   return `<div class="heropick">${[['bonno', 'Bonno', 'Paars met een cape'], ['lettie', 'Lettie', 'Blauw en supersnel']].map(([id, nm, sub]) => `
     <button type="button" data-hero="${id}" class="hp-${id} ${cur === id ? 'on' : ''}" aria-pressed="${cur === id}">
       <img src="img/helden/${id}-zwaaien.webp" alt=""><b>${nm}</b><small>${sub}</small></button>`).join('')}</div>`;
+}
+/* ---------------- back-up ---------------- */
+const BK_KEY = 'tafelheld-backup-datum';
+function backupWhen() {
+  const d = localStorage.getItem(BK_KEY);
+  return d ? `Laatste back-up: <b>${new Date(+d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}</b>` : 'Er is nog <b>geen</b> back-up gemaakt.';
+}
+const backupDue = () => { const d = +localStorage.getItem(BK_KEY) || 0; return S.stars >= 30 && Date.now() - d > 30 * 864e5; };
+async function makeBackup() {
+  const data = {};
+  for (const p of P.list) { try { data[p.id] = JSON.parse(localStorage.getItem('tafelheld-p-' + p.id) || 'null'); } catch { /* overslaan */ } }
+  const blob = new Blob([JSON.stringify({ app: 'tafelheld', v: 1, date: Date.now(), players: P, data }, null, 1)], { type: 'application/json' });
+  const name = `tafelheld-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  const file = new File([blob], name, { type: 'application/json' });
+  const msg = $('#bk-msg');
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Tafelheld back-up' });
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+    localStorage.setItem(BK_KEY, String(Date.now()));
+    if (msg) msg.innerHTML = `<div class="notice">✅ Back-up gemaakt: <b>${name}</b>. Bewaar hem op een veilige plek, bijvoorbeeld in Google Drive of je mail.</div>`;
+  } catch (e) {
+    if (msg && e && e.name !== 'AbortError') msg.innerHTML = '<div class="notice">⚠️ De back-up is niet gelukt. Probeer het nog eens.</div>';
+  }
+}
+function readBackup(file) {
+  const msg = $('#bk-msg');
+  const r = new FileReader();
+  r.onload = () => {
+    let b;
+    try { b = JSON.parse(r.result); } catch { b = null; }
+    const ok = b && b.app === 'tafelheld' && b.players && Array.isArray(b.players.list) && b.data && typeof b.data === 'object'
+      && b.players.list.every((p) => p && typeof p.id === 'string' && /^[a-z0-9]+$/i.test(p.id) && b.data[p.id]);
+    if (!ok) { msg.innerHTML = '<div class="notice">⚠️ Dit is geen Tafelheld-back-up.</div>'; return; }
+    const names = b.players.list.map((p) => `${p.avatar || ''} ${esc(p.name)}`).join(', ');
+    msg.innerHTML = `<div class="notice stack">Back-up van <b>${new Date(b.date).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}</b> met: ${names}.<br>
+      Let op: de voortgang op dit apparaat wordt vervangen door de back-up.
+      <div class="row"><button class="btn orange" id="bk-yes">Ja, terugzetten</button><button class="btn ghost" id="bk-no">Annuleren</button></div></div>`;
+    $('#bk-no').onclick = () => { msg.innerHTML = ''; };
+    $('#bk-yes').onclick = () => {
+      for (const p of b.players.list) localStorage.setItem('tafelheld-p-' + p.id, JSON.stringify(b.data[p.id]));
+      const cur = b.players.list.some((p) => p.id === b.players.current) ? b.players.current : b.players.list[0].id;
+      localStorage.setItem('tafelheld-spelers', JSON.stringify({ current: cur, list: b.players.list.map((p) => ({ id: p.id, name: String(p.name).slice(0, 20), avatar: p.avatar })) }));
+      sessionStorage.removeItem('tafelheld-gekozen');
+      location.hash = ''; location.reload();
+    };
+  };
+  r.readAsText(file);
 }
 function homeBtn() { return `<button class="navbtn" data-go="home" aria-label="Naar het hoofdmenu">${icon('home')}<span>Menu</span></button>`; }
 function topbar(title, back = 'home', ico = '') {
@@ -551,6 +627,7 @@ const SCREENS = {
         ${mission('mi-medals', 'data-go="progress"', '', 'medal', 'Medailles', `${known} van 100 sommen`)}
         ${hard.length ? mission('mi-hard wide', 'id="hard"', '', 'hard', 'Lastige sommen', `${hard.length} ${hard.length === 1 ? 'som' : 'sommen'} om nog even te oefenen`) : ''}
       </div>
+      ${backupDue() ? '<p class="center" style="margin-top:20px"><button class="btn ghost bk-remind" data-go="settings">💾 Tijd voor een back-up (voor ouders)</button></p>' : ''}
       <p class="center muted" style="font-size:13px;margin-top:24px">Tafelheld versie ${VERSION}${window.BUILD ? ' · ' + window.BUILD : ''}</p>`;
     if (installEvt) $('#install').hidden = false;
     // Grote installatiekaart: alleen in de browser (niet als de app al geïnstalleerd is).
@@ -604,6 +681,7 @@ const SCREENS = {
             </div>
             <div class="row"><button class="btn ghost" id="all">Alle tafels</button><button class="btn ghost" id="none">Niks</button></div>
           </div>
+          ${canDivide() ? `<div class="card stack"><h3>Keer of delen?</h3>${opSeg()}</div>` : ''}
           ${mode === 'test' ? `
           <div class="card stack">
             <h3>Hoe wil je de toets maken?</h3>
@@ -633,6 +711,7 @@ const SCREENS = {
       seg('#how', (v) => (how = v));
       seg('#lvl', (v) => (level = +v));
       seg('#tlen', (v) => (tlen = +v));
+      seg('#op', (v) => { S.op = v; save(); });
       $('#go').onclick = () => {
         const tables = [...sel].sort((a, b) => a - b);
         S.tables = tables;
@@ -679,8 +758,8 @@ const SCREENS = {
       <div class="sheet" id="sheet">
         <div class="sheet-head"><span>Naam: <u>${esc(S.name)}</u></span><span>Datum: <u>${date}</u></span><span>Tafels: <u>${tables.join(', ')}</u></span></div>
         <div class="sums">
-          ${deck.map(([a, t], i) => `<label class="sum" data-i="${i}"><span class="n">${i + 1}.</span><span class="s">${a} × ${t} =</span>
-            <input inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" aria-label="${a} keer ${t}"><span class="mark"></span><span class="fix"></span></label>`).join('')}
+          ${deck.map((q, i) => `<label class="sum" data-i="${i}"><span class="n">${i + 1}.</span><span class="s">${qText(q)} =</span>
+            <input inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" aria-label="${qSay(q)}"><span class="mark"></span><span class="fix"></span></label>`).join('')}
         </div>
       </div>
       <p class="center muted sheet-tip" id="sheettip">${owl('point', 'tip-bonno')}<span>Neem je tijd. Klaar? Kijk alles nog één keer na en lever dan in.</span></p>
@@ -701,14 +780,15 @@ const SCREENS = {
         return;
       }
       let score = 0; const wrong = [];
-      deck.forEach(([a, t], i) => {
+      deck.forEach((q, i) => {
+        const [a, t, op] = q;
         const el = app.querySelector(`.sum[data-i="${i}"]`);
-        const ok = parseInt(inputs[i].value, 10) === a * t;
+        const ok = parseInt(inputs[i].value, 10) === qAns(q);
         inputs[i].disabled = true;
         el.classList.add(ok ? 'ok' : 'no');
         el.querySelector('.mark').textContent = ok ? '✓' : '✗';
-        if (!ok) { el.querySelector('.fix').textContent = a * t; wrong.push([a, t]); } else score++;
-        record(a, t, ok);
+        if (!ok) { el.querySelector('.fix').textContent = qAns(q); wrong.push(q); } else score++;
+        record(a, t, ok, undefined, op);
       });
       finishTest({ kind: 'papier', score, total: deck.length, wrong, secs: Math.round((Date.now() - started) / 1000), tables, stampOn: $('#sheet') });
       btn.remove();
@@ -735,7 +815,7 @@ const SCREENS = {
         ${r.grade ? `<p style="font-size:24px;margin:0">Je cijfer: <b>${r.grade}</b></p>` : ''}
         <p style="font-size:20px">${msg}</p>
         ${extra}
-        ${r.wrong.length ? `<h3>Deze oefenen we nog even:</h3><div class="mistakes">${r.wrong.map(([a, t]) => `<span>${a} × ${t} = ${a * t}</span>`).join('')}</div>` : ''}
+        ${r.wrong.length ? `<h3>Deze oefenen we nog even:</h3><div class="mistakes">${r.wrong.map((q) => `<span>${qText(q)} = ${qAns(q)}</span>`).join('')}</div>` : ''}
         <div class="row" style="justify-content:center">
           ${r.wrong.length ? '<button class="btn orange" id="fix">💪 Oefen mijn foutjes</button>' : ''}
           <button class="btn green" id="again">🔁 Nog een keer</button>
@@ -754,6 +834,12 @@ const SCREENS = {
       grid += `<div class="h">${a}×</div>`;
       for (let t = 1; t <= 10; t++) grid += `<div class="st-${factState(a, t)}" title="${a} × ${t} = ${a * t}">${a * t}</div>`;
     }
+    // Deeltafels: rij = tafel (deler), kolom = uitkomst
+    let dgrid = '<div class="h"></div>' + Array.from({ length: 10 }, (_, i) => `<div class="h">${i + 1}</div>`).join('');
+    for (let t = 1; t <= 10; t++) {
+      dgrid += `<div class="h" style="color:${color(t)}">:${t}</div>`;
+      for (let a = 1; a <= 10; a++) dgrid += `<div class="st-${factState(a, t, 'd')}" title="${a * t} : ${t} = ${a}">${a * t}</div>`;
+    }
     const hist = S.history.slice(-8).reverse();
     app.innerHTML = `
       ${topbar('Mijn medailles', 'home', 'medal')}
@@ -771,6 +857,12 @@ const SCREENS = {
           ${legend}
           <div class="grid100">${grid}</div>
         </div>
+        ${canDivide() ? `<div class="card stack">
+          <h3>Deeltafels</h3>
+          <p class="muted" style="margin:0">Per rij een deeltafel: het getal gedeeld door de tafel. ${divGood()} van de 100 deelsommen kun je al.</p>
+          ${legend}
+          <div class="grid100">${dgrid}</div>
+        </div>` : `<div class="card row" style="gap:12px">${owl('point', 'tip-bonno')}<div><b>Deeltafels</b><br><span class="muted">Op niveau 4 leer je ook delen: 42 : 6 = 7. Dat komt in groep 5 na de keersommen.</span></div></div>`}
         ${hist.length ? `<div class="card stack"><h3>Mijn toetsen</h3>
           <table class="hist"><tr><th>Datum</th><th>Soort</th><th>Goed</th><th>Cijfer</th></tr>
           ${hist.map((h) => `<tr><td>${new Date(h.date).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })}</td><td>${h.kind === 'papier' ? '✏️ Papier' : '🎤 Mondeling'}</td><td>${h.score}/${h.total}</td><td><b>${h.grade}</b></td></tr>`).join('')}
@@ -793,6 +885,7 @@ const SCREENS = {
             <label class="switch rustig-switch"><span>🌿 Rustig beeld<small>Geen bewegende plaatjes en confetti, effen rustige kleuren en grotere sommen. Fijn bij bijvoorbeeld CVI of als je kind snel afgeleid is.</small></span><input type="checkbox" id="rustig" ${S.settings.rustig ? 'checked' : ''}></label>
             <label class="switch rustig-switch"><span>🗣️ Taalhulp<small>${heroName()} leest alles langzaam voor, met 🔊 om het nog een keer te horen. Korte zinnen, typen kan altijd naast praten, en het klokje krijgt twee keer zoveel tijd. De plaatjes blijven, want die helpen juist. Fijn bij bijvoorbeeld TOS.</small></span><input type="checkbox" id="taal" ${S.settings.taal ? 'checked' : ''}></label>
           </div>
+          <label class="switch">➗ Deeltafels nu al vrijgeven<small style="display:block;font-size:13px" class="muted">Normaal vanaf niveau 4 (groep 5).</small><input type="checkbox" id="deelvrij" ${S.settings.deelVrij ? 'checked' : ''}></label>
           <div class="field">Sommen per oefenronde
             <div class="seg" id="len">${[5, 10, 15, 20].map((n) => `<button data-v="${n}" class="${S.settings.length === n ? 'on' : ''}">${n}</button>`).join('')}</div>
           </div>
@@ -801,6 +894,13 @@ const SCREENS = {
         <div class="card stack">
           <h3>Voor ouders</h3>
           <p style="margin:0">Alle voortgang blijft op dit apparaat (geen account, geen cloud).</p>
+          <div class="backup">
+            <b>💾 Back-up</b>
+            <p class="muted" style="margin:0">Bewaar de voortgang van alle spelers in een bestandje. Handig bij een nieuwe telefoon of als de browser wordt leeggemaakt.<br>${backupWhen()}</p>
+            <div class="row"><button class="btn green" id="bk-make">💾 Back-up maken</button><button class="btn ghost" id="bk-load">📂 Terugzetten</button></div>
+            <input type="file" id="bk-file" accept=".json,application/json" hidden>
+            <div id="bk-msg"></div>
+          </div>
           <div class="field">🎤 Luisteren
             <div class="seg" id="eng">
               <button data-v="auto" class="${!S.settings.engineChosen ? 'on' : ''}">✨ Automatisch (aanbevolen)</button>
@@ -826,12 +926,15 @@ const SCREENS = {
     let len = S.settings.length;
     $('#avs').querySelectorAll('.avbtn').forEach((b) => (b.onclick = () => { S.avatar = b.dataset.av; save(); $('#avs').querySelectorAll('.avbtn').forEach((x) => x.classList.toggle('on', x === b)); }));
     app.querySelectorAll('.heropick button').forEach((b) => (b.onclick = () => { S.hero = b.dataset.hero; save(); location.hash = 'instellingen'; location.reload(); }));
+    $('#bk-make').onclick = makeBackup;
+    $('#bk-load').onclick = () => $('#bk-file').click();
+    $('#bk-file').onchange = (e) => { const f = e.target.files[0]; if (f) readBackup(f); e.target.value = ''; };
     let eng = engine();
     $('#eng').querySelectorAll('button').forEach((b) => (b.onclick = () => { eng = b.dataset.v; S.settings.engine = eng; S.settings.engineChosen = eng !== 'auto'; save(); $('#eng').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
     $('#len').querySelectorAll('button').forEach((b) => (b.onclick = () => { len = +b.dataset.v; $('#len').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
     $('#save').onclick = () => {
       const v = $('#nm').value.trim(); if (v) S.name = v;
-      S.settings.speak = $('#speak').checked; S.settings.sound = $('#sound').checked; S.settings.length = len; S.settings.rustig = $('#rustig').checked; S.settings.taal = $('#taal').checked; applyLook();
+      S.settings.speak = $('#speak').checked; S.settings.sound = $('#sound').checked; S.settings.length = len; S.settings.rustig = $('#rustig').checked; S.settings.taal = $('#taal').checked; S.settings.deelVrij = $('#deelvrij').checked; applyLook();
       save(); go('home');
     };
     // Diagnose op het scherm (voor foutzoeken op telefoon/tablet).
@@ -903,12 +1006,14 @@ const IDLE = ['Jij kan dit!', 'Rustig nadenken…', 'Wat is het antwoord?', 'Zet
 function combo() { let n = 0; for (let k = sess.results.length - 1; k >= 0 && sess.results[k].ok; k--) n++; return n; }
 
 function renderPlay() {
-  const [a, t] = cur();
+  const q = cur(); const [a, t] = q;
   const m = sess.mode;
   const pct = (sess.i / sess.deck.length) * 100;
   const title = m === 'juf' ? '🙋 Juf vraagt!' : m === 'oral' ? '🎤 Mondelinge toets' : m === 'voice' ? '🎤 Hardop zeggen' : '🧘 Rustig oefenen';
-  const boxText = sess.status === 'reveal' ? a * t : sess.input || '?';
-  const qHtml = `<div class="question"><span style="color:${color(t)}">${a}</span><span class="x">×</span><span style="color:${color(t)}">${t}</span><span class="x">=</span>
+  const boxText = sess.status === 'reveal' ? qAns(q) : sess.input || '?';
+  const qHtml = `<div class="question">${isDiv(q)
+    ? `<span style="color:${color(t)}">${a * t}</span><span class="x">:</span><span style="color:${color(t)}">${t}</span>`
+    : `<span style="color:${color(t)}">${a}</span><span class="x">×</span><span style="color:${color(t)}">${t}</span>`}<span class="x">=</span>
     <span class="answer-box ${sess.input ? 'filled' : ''}" id="box">${boxText}</span></div>`;
   const showPad = !sess.useVoice || sess.typed || taalhulp();
   const done = sess.status === 'good' || sess.status === 'reveal' || sess.status === 'exam-done';
@@ -917,7 +1022,7 @@ function renderPlay() {
   if (m === 'juf') {
     const kids = ['🧒', '👧🏽', '👦🏼', '🧑🏻', '👧', '👦🏾', '🧒🏼'];
     stage = `<div class="classroom">
-      <div class="juf"><span class="face">👩‍🏫</span><div class="bubble">${esc(S.name)}, hoeveel is ${a} keer ${t}?</div></div>
+      <div class="juf"><span class="face">👩‍🏫</span><div class="bubble">${esc(S.name)}, hoeveel is ${qSay(q)}?</div></div>
       <div class="card qcard ${sess.status === 'good' ? 'good' : sess.status === 'bad' || sess.status === 'reveal' ? 'bad' : ''}" style="margin-top:14px">${qHtml}</div>
       ${sess.level > 1 ? '<div class="timer"><div id="tbar"></div></div>' : ''}
       <div class="kids">${kids.map((k) => `<span>${k}</span>`).join('')}</div>
@@ -945,7 +1050,7 @@ function renderPlay() {
         ${combo() >= 3 && sess.status === 'good' ? `<span class="combo">🔥 ${combo()} op rij!</span>` : ''}
       </div>
       ${sess.micHelp ? micHelpHtml() : ''}
-      ${sess.showHint ? `<div class="hint">💡 ${hint(a, t)}</div>` : ''}
+      ${sess.showHint ? `<div class="hint">💡 ${hintQ(q)}</div>` : ''}
       ${done ? `<div class="center"><button class="btn big green" id="next">${sess.i + 1 < sess.deck.length ? 'Volgende ➡️' : 'Klaar! 🎉'}</button></div>` : ''}
       ${!done && sess.useVoice && !sess.typed ? `
         <button class="mic" id="mic" aria-label="Zeg je antwoord">🎤</button>
@@ -988,8 +1093,7 @@ function setHeard(t) { sess.heard = t; const h = $('#heard'); if (h) h.textConte
 function askOut() {
   if (sess.mode === 'calm' && !taalhulp()) return;
   const my = epoch;
-  const [a, t] = cur();
-  const text = sess.mode === 'juf' ? `${S.name}, hoeveel is ${a} keer ${t}?` : `${a} keer ${t}`;
+  const text = sess.mode === 'juf' ? `${S.name}, hoeveel is ${qSay(cur())}?` : qSay(cur());
   if (sess.useVoice && !sess.typed) setMic('speaking');
   speak(text, () => {
     if (my !== epoch) return;
@@ -1010,7 +1114,7 @@ function startListening(my) {
     onNumbers: (nums, said) => {
       if (my !== epoch) return;
       setMic('idle');
-      const ans = cur()[0] * cur()[1];
+      const ans = qAns(cur());
       const n = nums.includes(ans) ? ans : nums[0];
       sess.heard = `Ik hoorde: "${said}"`; report('ok:' + said);
       submit(n, true);
@@ -1044,13 +1148,13 @@ function startTimer(my) {
 }
 function timeUp() {
   stopListening();
-  const [a, t] = cur();
-  if (!sess.firstRecorded) { record(a, t, false); sess.firstRecorded = true; sess.results.push({ a, t, ok: false }); }
+  const q = cur(); const [a, t, op] = q;
+  if (!sess.firstRecorded) { record(a, t, false, undefined, op); sess.firstRecorded = true; sess.results.push({ a, t, op, ok: false }); }
   sess.status = 'reveal';
-  sess.msg = taalhulp() ? `${a} × ${t} = ${a * t}.` : `Geeft niks! ${a} × ${t} = ${a * t}. Zeg het maar even hardop na.`;
+  sess.msg = taalhulp() ? `${qText(q)} = ${qAns(q)}.` : `Geeft niks! ${qText(q)} = ${qAns(q)}. Zeg het maar even hardop na.`;
   sess.showHint = true;
   epoch++; renderPlay();
-  speak(`Geeft niks. ${a} keer ${t} is ${a * t}.`);
+  speak(`Geeft niks. ${qSay(q)} is ${qAns(q)}.`);
 }
 
 function padKey(d) {
@@ -1062,15 +1166,15 @@ function padKey(d) {
 }
 
 function submit(n, spoken) {
-  const [a, t] = cur();
-  const ans = a * t;
+  const q = cur(); const [a, t, op] = q;
+  const ans = qAns(q);
   const ok = n === ans;
   sess.input = String(n);
   cancelAnimationFrame(timerRAF);
   stopListening();
   const ms = performance.now() - (sess.askedAt || performance.now());
   sess.fast = ok && !sess.firstRecorded && ms <= clockSecs() * 1000;
-  if (!sess.firstRecorded) { record(a, t, ok, ms); sess.firstRecorded = true; sess.results.push({ a, t, ok }); if (ok) { S.stars++; save(); } }
+  if (!sess.firstRecorded) { record(a, t, ok, ms, op); sess.firstRecorded = true; sess.results.push({ a, t, op, ok }); if (ok) { S.stars++; save(); } }
 
   if (isExam()) {
     // Mondelinge toets: geen goed/fout per som, wel laten zien wat er gehoord is.
@@ -1086,7 +1190,7 @@ function submit(n, spoken) {
   if (ok) {
     sess.status = 'good';
     const p = rand(PRAISE);
-    sess.msg = (sess.tries ? 'Ja, nu klopt het! ' : p + ' ') + `${a} × ${t} = ${ans} ⭐` + (sess.fast ? ' ⚡ Snel!' : '');
+    sess.msg = (sess.tries ? 'Ja, nu klopt het! ' : p + ' ') + `${qText(q)} = ${ans} ⭐` + (sess.fast ? ' ⚡ Snel!' : '');
     sGood();
     renderPlay();
     const my = epoch;
@@ -1100,7 +1204,7 @@ function submit(n, spoken) {
       sess.msg = `Het antwoord is ${ans}. Volgende keer weet je het!`;
       sess.showHint = true;
       renderPlay();
-      if (sess.useVoice) speak(`${a} keer ${t} is ${ans}.`);
+      if (sess.useVoice) speak(`${qSay(q)} is ${ans}.`);
     } else {
       sess.status = 'bad';
       sess.msg = (spoken ? `${sess.heard}: ${n}. ` : '') + rand(TRY_AGAIN);
@@ -1124,7 +1228,7 @@ function nextQuestion() {
 function endSession() {
   touchStreak();
   const score = sess.results.filter((r) => r.ok).length;
-  const wrong = sess.results.filter((r) => !r.ok).map((r) => [r.a, r.t]);
+  const wrong = sess.results.filter((r) => !r.ok).map((r) => (r.op === 'd' ? [r.a, r.t, 'd'] : [r.a, r.t]));
   const s = sess;
   const again = () => (s.mode === 'juf' ? go('jufIntro', { tables: s.tables, level: s.level }) : startSession({ mode: s.mode, tables: s.tables, pool: s.pool, n: s.deck.length, level: s.level }));
   if (s.mode === 'oral') {

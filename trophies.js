@@ -17,6 +17,11 @@ const GAME_GOALS = Object.fromEntries(GAME_DEFS.map((d) => [d.id, d.goals
   ? d.goals.map((n) => `${n} ${d.unit}.`)
   : ['Speel memory helemaal uit.', 'Speel memory uit met hooguit 2 keer zoveel beurten als paren.', 'Speel memory uit met hooguit 2 beurten meer dan paren.']]));
 const allGold = () => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every((t) => mastery(t) === 100);
+// Deeltafels: hoeveel deelsommen zijn groen (2× achter elkaar goed)?
+function divGood(tables = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+  let n = 0; for (const t of tables) for (let a = 1; a <= 10; a++) if (factState(a, t, 'd') === 'good') n++;
+  return n;
+}
 const goldCount = () => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((t) => mastery(t) === 100).length;
 
 const TROPHIES = [
@@ -40,6 +45,9 @@ const TROPHIES = [
     em: GAME_EM[g], game: g,
     test: (c) => c.event === 'game' && c.game === g && c.tierWon >= k + 1,
   }))),
+  { id: 'deel1', name: 'Eerste deelsom', how: 'Maak je eerste deelsom goed, zoals 12 : 3 = 4.', tier: 'brons', em: '➗', test: () => Object.entries(S.stats).some(([k, s]) => k[0] === 'd' && s.r > 0) },
+  { id: 'deel2', name: 'Makkelijke deeltafels', how: 'Ken de deeltafels van 1, 2, 5 en 10 (alle 40 sommen groen).', tier: 'zilver', em: '✂️', test: () => divGood([1, 2, 5, 10]) === 40 },
+  { id: 'deel3', name: 'Deelkampioen', how: 'Ken alle 100 deelsommen (alles groen).', tier: 'goud', em: '🍰', test: () => divGood() === 100 },
   { id: 'kampioen', name: 'Tafelkampioen', how: 'Haal goud op alle 10 tafels. De mooiste beker van allemaal!', tier: 'diamant', em: '👑', test: allGold },
 ];
 const trophyCount = () => TROPHIES.filter((t) => S.trophies && S.trophies[t.id]).length;

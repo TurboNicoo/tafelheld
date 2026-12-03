@@ -1090,3 +1090,10 @@ body.hero-lettie .logo span:last-child { color: #fff; }
 body.hero-lettie .btn:not(.green):not(.orange):not(.red):not(.ghost):not(.pink) { background-color: var(--primary); }
 body.hero-lettie .trail { background: linear-gradient(180deg, rgba(140, 220, 255, .9), rgba(255, 255, 255, 0)); }
 body.hero-lettie.rustig, html:has(body.hero-lettie.rustig) { background: #e8f0fb; }
+
+/* =================== Back-up en delen =================== */
+.backup { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 18px; background: #f3f0ff; }
+body.hero-lettie .backup { background: #eaf3ff; }
+.bk-remind { font-size: 15px; padding: 10px 16px; }
+.opseg { margin-top: 10px; }
+.opseg button { font-size: 16px; }
