@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '1.4';
+const VERSION = '1.5';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -609,6 +609,7 @@ const SCREENS = {
           <button class="btn ghost" id="testmic">🎤 Test de microfoon</button>
           <div class="progress" aria-label="Geluidsniveau"><div id="lvlbar" style="width:0%;transition:width .08s"></div></div>
           <div class="heard" id="mictest"></div>
+          <pre id="micdiag" style="white-space:pre-wrap;font-size:13px;background:#f3f0ff;border-radius:12px;padding:10px;margin:0" hidden></pre>
           <div id="michelp">${MIC_SETTINGS ? micHelpHtml() : ''}</div>
         </div>
         <div class="card stack">
@@ -625,16 +626,33 @@ const SCREENS = {
       S.settings.speak = $('#speak').checked; S.settings.sound = $('#sound').checked; S.settings.length = len;
       save(); go('home');
     };
+    // Diagnose op het scherm (voor foutzoeken op telefoon/tablet).
+    const showDiag = (stap) => {
+      const el = $('#micdiag'); if (!el) return;
+      const d = OFF ? OFF.diag : {};
+      el.hidden = false;
+      el.textContent = [
+        `Versie ${VERSION} · bouw ${window.BUILD || '?'}`,
+        `Luisteren via: ${engine() === 'offline' ? 'dit apparaat' : engine() === 'browser' ? 'de browser' : 'niet mogelijk'}`,
+        `Stap: ${stap}`,
+        `Luisterbestand geladen: ${OFF && OFF.isLoaded() ? 'ja' : 'nee'}${d.openError ? ' · fout: ' + d.openError : ''}`,
+        `Microfoon: ${d.label || '?'} · ${d.ready || '?'}${d.muted ? ' (gedempt!)' : ''}`,
+        `Geluid binnen: ${d.events || 0} blokjes · hardste ${((d.peak || 0) * 100).toFixed(0)}%`,
+        `Herkend: ${(d.raw || []).filter((x) => x.length > 2).slice(-3).join(' | ') || '(niets)'}`,
+      ].join('\n');
+    };
     $('#testmic').onclick = () => {
+      showDiag('starten…');
+      const tick = setInterval(() => { if (!listening) return clearInterval(tick); showDiag('luisteren…'); }, 500);
       const out = $('#mictest');
       out.textContent = OFF && engine() === 'offline' && !OFF.isLoaded() ? '🦉 Uil leert luisteren… (eerste keer even geduld)' : 'Zeg maar een getal…';
       listen({
         onStart: () => (out.textContent = 'Zeg maar een getal… 👂'),
         onLevel: (v) => { const m = $('#lvlbar'); if (m) m.style.width = Math.round(v * 100) + '%'; },
         onInterim: (t) => (out.textContent = '👂 ' + t),
-        onNumbers: (nums, t) => { out.textContent = `✅ Ik hoorde "${t}" → ${nums[0]}`; report('ok:' + t); if (OFF) OFF.release(); },
-        onNothing: (x) => { out.textContent = x === '?' ? 'Ik hoorde wel iets, maar geen getal. Zeg één getal, bijvoorbeeld "twaalf".' : 'Ik hoorde niks. Probeer nog eens.'; report('nothing:' + x); if (OFF) OFF.release(); },
-        onError: (e) => { out.textContent = SPEECH_ERR[e] || 'Fout: ' + e; report('error:' + e); if (OFF) OFF.release(); },
+        onNumbers: (nums, t) => { out.textContent = `✅ Ik hoorde "${t}" → ${nums[0]}`; showDiag('klaar: getal gehoord'); report('ok:' + t); if (OFF) OFF.release(); },
+        onNothing: (x) => { out.textContent = x === '?' ? 'Ik hoorde wel iets, maar geen getal. Zeg één getal, bijvoorbeeld "twaalf".' : 'Ik hoorde niks. Probeer nog eens.'; showDiag('klaar: niets gehoord'); report('nothing:' + x); if (OFF) OFF.release(); },
+        onError: (e) => { out.textContent = SPEECH_ERR[e] || 'Fout: ' + e; showDiag('fout: ' + e); report('error:' + e); if (OFF) OFF.release(); },
       });
     };
     $('#reset').onclick = (e) => {
