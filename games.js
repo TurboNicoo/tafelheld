@@ -24,28 +24,29 @@ SCREENS.games = function () {
   const card = (g, ico, cls, desc) => {
     const best = (S.games[g] && S.games[g].best);
     return `<div class="gcard ${cls}">
-      <div class="gtop"><span class="gico">${ico}</span><div><b>${GAME_NAMES[g]}</b><div class="gdesc">${desc}</div></div></div>
-      <div class="gcups">${['brons', 'zilver', 'goud'].map((tier) => `<span class="mini-cup ${S.trophies[g + '-' + tier] ? '' : 'off'}">${cupSVG(tier, '', !S.trophies[g + '-' + tier])}</span>`).join('')}
+      <div class="gtop"><span class="gico">${icon(ico)}</span><div><b>${GAME_NAMES[g]}</b><div class="gdesc">${desc}</div></div></div>
+      <div class="gcups">${['brons', 'zilver', 'goud'].map((tier) => `<span class="mini-cup ${S.trophies[g + '-' + tier] ? '' : 'off'}" data-cup="${tier}|${{ balloon: '🎈', memory: '🃏', rocket: '🚀' }[g]}|${S.trophies[g + '-' + tier] ? 0 : 1}">${cupSVG(tier, '', !S.trophies[g + '-' + tier])}</span>`).join('')}
         <span class="gbest">${best != null ? (g === 'memory' ? `Beste: ${best} beurten` : `Record: ${best}`) : 'Nog niet gespeeld'}</span></div>
       <button class="btn big green" data-play="${g}">Spelen ▶</button>
     </div>`;
   };
   const draw = () => {
     app.innerHTML = `
-      ${topbar('🎮 Spelletjes')}
+      ${topbar('Spelletjes', 'home', 'games')}
       <div class="stack">
         <div class="card stack">
           <h3>Met welke tafels speel je?</h3>
           <div class="tables">${Array.from({ length: 10 }, (_, i) => i + 1).map((t) => `<button class="tchip ${sel.has(t) ? 'on' : ''}" data-t="${t}" style="${sel.has(t) ? `background:${color(t)}` : `color:${color(t)}`}">${t}</button>`).join('')}</div>
         </div>
         <div class="games">
-          ${card('balloon', '🎈', 'g-balloon', 'Tik op de ballon met het goede antwoord, voordat hij wegvliegt!')}
-          ${card('memory', '🃏', 'g-memory', 'Draai kaartjes om en zoek de som en het antwoord die bij elkaar horen.')}
-          ${card('rocket', '🚀', 'g-rocket', 'Kies het goede antwoord en laat je raket zo hoog mogelijk vliegen!')}
+          ${card('balloon', 'balloon', 'g-balloon', 'Tik op de ballon met het goede antwoord, voordat hij wegvliegt!')}
+          ${card('memory', 'cards', 'g-memory', 'Draai kaartjes om en zoek de som en het antwoord die bij elkaar horen.')}
+          ${card('rocket', 'rocket', 'g-rocket', 'Kies het goede antwoord en laat je raket zo hoog mogelijk vliegen!')}
         </div>
       </div>`;
     app.querySelectorAll('.tchip').forEach((b) => (b.onclick = () => { const t = +b.dataset.t; if (sel.has(t) && sel.size > 1) sel.delete(t); else sel.add(t); S.tables = [...sel].sort((x, y) => x - y); save(); draw(); }));
     app.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => go(b.dataset.play)));
+    fillCupImages(app);
   };
   draw();
 };
@@ -68,7 +69,7 @@ function gameOver(g, { score, moves, bestRun, secs }) {
       ${owl(tierWon ? 'cheer' : 'happy', 'owl-lg')}
       <h1>${g === 'memory' ? `Klaar in ${moves} beurten!` : `${score} punten!`}</h1>
       ${record && prev != null ? '<p class="newrec">🎉 Nieuw record!</p>' : ''}
-      ${tierWon ? `<div class="won-cup">${cup3D(TIER_NAME[tierWon], { balloon: '🎈', memory: '🃏', rocket: '🚀' }[g], false, 7)}</div>
+      ${tierWon ? `<div class="won-cup" id="woncup"></div>
         <p style="font-size:20px;margin:0">Je speelde een <b>${TIER_NAME[tierWon]}en</b> beker bij elkaar!</p>` : '<p style="font-size:20px;margin:0">Bijna een beker! Probeer het nog eens.</p>'}
       ${next ? `<p class="muted" style="margin:0">Volgende beker: ${next}</p>` : '<p class="muted" style="margin:0">Je hebt de gouden beker! Wat een kanjer!</p>'}
       ${secs ? `<p class="muted" style="margin:0;font-size:14px">Tijd: ${secs} sec</p>` : ''}
@@ -76,16 +77,18 @@ function gameOver(g, { score, moves, bestRun, secs }) {
         <button class="btn green" data-go="${g}">🔁 Nog een keer</button>
         <button class="btn" data-go="games">🎮 Spelletjes</button>
         <button class="btn ghost" data-go="cabinet">🏆 Prijzenkast</button>
+        <button class="btn ghost" data-go="home">🏠 Menu</button>
       </div>
     </div>`;
-  if (tierWon) confetti(120);
+  if (tierWon) { confetti(120); spinInto($('#woncup'), TIER_NAME[tierWon], { balloon: '🎈', memory: '🃏', rocket: '🚀' }[g]); }
   currentScreen = 'gameover';
   if (pendingTrophies.length) setTimeout(showNextTrophy, 1400);
 }
 
 function gameHeader(title, extra = '') {
   return `<div class="topbar">
-    <button class="icon-btn" data-go="games" aria-label="Stoppen">✖️</button>
+    <button class="navbtn round" data-go="games" aria-label="Terug naar de spelletjes">${icon('back')}</button>
+    ${homeBtn()}
     <div class="timer-bar"><div id="gtime"></div></div>
     <span class="pill gold" id="gscore">${extra}</span>
   </div><h3 class="muted" style="margin:-6px 0 8px">${title}</h3>`;
@@ -107,7 +110,7 @@ SCREENS.balloon = function () {
   const my = epoch;
   let score = 0; let q = nextQ(); let missed = false; let sinceRight = 0; let run = 0; let bestRun = 0; let over = false;
   const BCOL = ['#ff5d73', '#ff8a3d', '#ffc53d', '#5cd65c', '#2ec4b6', '#3da5ff', '#8b6cff', '#f0479f'];
-  app.innerHTML = `${gameHeader('🎈 Ballonnen knallen', '🎈 0')}
+  app.innerHTML = `${gameHeader(`${icon('balloon', 'tb-ic')} Ballonnen knallen`, '🎈 0')}
     <div class="gq" id="gq">${q[0]} × ${q[1]} = ?</div>
     <div class="balloon-sky" id="sky"><div class="cloud c1"></div><div class="cloud c2"></div></div>`;
   const sky = $('#sky');
@@ -160,7 +163,7 @@ SCREENS.memory = function () {
   const cards = facts.flatMap(([a, t]) => [{ v: a * t, label: `${a} × ${t}`, sum: true, t }, { v: a * t, label: String(a * t), sum: false, t }]).sort(() => Math.random() - 0.5);
   let open = []; let moves = 0; let found = 0; let lock = false; const t0 = Date.now();
   app.innerHTML = `
-    <div class="topbar"><button class="icon-btn" data-go="games" aria-label="Stoppen">✖️</button><h2>🃏 Tafel-memory</h2><span class="spacer"></span><span class="pill gold" id="gscore">Beurten: 0</span></div>
+    <div class="topbar"><button class="navbtn round" data-go="games" aria-label="Terug naar de spelletjes">${icon('back')}</button>${homeBtn()}<h2 class="tb-title">${icon('cards', 'tb-ic')}<span>Memory</span></h2><span class="spacer"></span><span class="pill gold" id="gscore">Beurten: 0</span></div>
     <p class="center muted" style="margin:-6px 0 12px">Zoek de som en het antwoord die bij elkaar horen.</p>
     <div class="memory" id="mem">${cards.map((c, i) => `
       <button class="mcard" data-i="${i}" aria-label="Kaartje ${i + 1}">
@@ -192,7 +195,7 @@ SCREENS.rocket = function () {
   const my = epoch;
   let score = 0; let q = nextQ(); let run = 0; let bestRun = 0; let over = false; let missed = false;
   const SIGHTS = [[3, '☁️', 'Wolken!'], [7, '✈️', 'Een vliegtuig!'], [11, '🌙', 'De maan!'], [15, '🪐', 'Saturnus!'], [20, '🌌', 'De sterrenhemel!'], [26, '👽', 'Hallo ruimtewezen!']];
-  app.innerHTML = `${gameHeader('🚀 Raketrace', '🚀 0')}
+  app.innerHTML = `${gameHeader(`${icon('rocket', 'tb-ic')} Raketrace`, '🚀 0')}
     <div class="space" id="space">
       <div class="stars-bg"></div>
       <div class="sight" id="sight"></div>

@@ -1,6 +1,6 @@
 // Offline-cache: de app werkt zonder internet (behalve spraakherkenning in Chrome/Edge).
-const CACHE = 'tafelheld-v8';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'numbers.js', 'speech.js', 'build.js', 'trophies.js', 'games.js', 'main.js', 'manifest.webmanifest',
+const CACHE = 'tafelheld-v9';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'numbers.js', 'speech.js', 'build.js', 'icons.js', 'trophy3d.js', 'vendor/three-lite.js', 'trophies.js', 'games.js', 'main.js', 'manifest.webmanifest',
   'icons/favicon-64.png', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {

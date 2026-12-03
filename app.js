@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '2.0';
+const VERSION = '2.1';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20,11 +20,14 @@ function owl(mood = 'happy', cls = '') {
   const wingL = mood === 'cheer' ? 'rotate(-35 22 70)' : 'rotate(0 22 70)';
   const wingR = mood === 'cheer' ? 'rotate(35 78 70)' : 'rotate(0 78 70)';
   return `<svg class="owl owl-${mood} ${cls}" viewBox="0 0 100 112" aria-hidden="true">
-    <polygon points="24,34 30,12 42,30" fill="#e88a14"/><polygon points="76,34 70,12 58,30" fill="#e88a14"/>
-    <g class="wing" transform="${wingL}"><ellipse cx="18" cy="72" rx="10" ry="18" fill="#e88a14"/></g>
-    <g class="wing" transform="${wingR}"><ellipse cx="82" cy="72" rx="10" ry="18" fill="#e88a14"/></g>
-    <ellipse cx="50" cy="64" rx="34" ry="42" fill="#ffaa28"/>
-    <ellipse cx="50" cy="80" rx="21" ry="24" fill="#ffe2a0"/>
+    <ellipse cx="50" cy="109" rx="30" ry="3.5" fill="#2b2250" opacity=".14"/>
+    <polygon points="24,34 30,12 42,30" fill="url(#ow-wing)"/><polygon points="76,34 70,12 58,30" fill="url(#ow-wing)"/>
+    <g class="wing" transform="${wingL}"><ellipse cx="18" cy="72" rx="10" ry="18" fill="url(#ow-wing)"/></g>
+    <g class="wing" transform="${wingR}"><ellipse cx="82" cy="72" rx="10" ry="18" fill="url(#ow-wing)"/></g>
+    <ellipse cx="50" cy="64" rx="34" ry="42" fill="url(#ow-body)"/>
+    <ellipse cx="50" cy="80" rx="21" ry="24" fill="url(#ow-belly)"/>
+    <ellipse cx="34" cy="34" rx="9" ry="5" fill="#fff" opacity=".3" transform="rotate(-30 34 34)"/>
+    <ellipse cx="27" cy="61" rx="6" ry="3.5" fill="#ff7a8a" opacity=".45"/><ellipse cx="73" cy="61" rx="6" ry="3.5" fill="#ff7a8a" opacity=".45"/>
     <path d="M42 76 q3 4 6 0 M52 76 q3 4 6 0 M47 86 q3 4 6 0" stroke="#e8a03c" stroke-width="2" fill="none" stroke-linecap="round"/>
     <g class="eyes" stroke="#2b2250" stroke-width="4.5" fill="none" stroke-linecap="round">${eyes}</g>
     <polygon points="45,58 55,58 50,66" fill="#ff7a3c"/>
@@ -370,12 +373,29 @@ let go = function (screen, opts = {}) {
   window.scrollTo(0, 0);
 };
 document.addEventListener('keydown', (e) => { if (onKey) onKey(e); });
+// Terugknop van de telefoon: altijd terug naar het hoofdmenu (en vanaf het hoofdmenu de app uit).
+{
+  const _goH = go;
+  go = function (screen, opts) {
+    _goH(screen, opts);
+    const inner = !['home', 'name', 'who'].includes(screen);
+    if (inner && !(history.state && history.state.th)) history.pushState({ th: 1 }, '');
+  };
+  window.addEventListener('popstate', () => {
+    if (currentScreen === 'home') return;
+    if (['name', 'who'].includes(currentScreen)) return;
+    if (!S.name) return;
+    _goH('home');
+  });
+}
 
-function topbar(title, back = 'home') {
+function homeBtn() { return `<button class="navbtn" data-go="home" aria-label="Naar het hoofdmenu">${icon('home')}<span>Menu</span></button>`; }
+function topbar(title, back = 'home', ico = '') {
   return `<div class="topbar">
-    <button class="icon-btn" data-go="${back}" aria-label="Terug">⬅️</button>
-    <h2>${title}</h2><span class="spacer"></span>
-    <span class="pill">⭐ ${S.stars}</span>
+    ${back !== 'home' ? `<button class="navbtn round" data-go="${back}" aria-label="Terug">${icon('back')}</button>` : ''}
+    ${homeBtn()}
+    <h2 class="tb-title">${ico ? icon(ico, 'tb-ic') : ''}<span>${title}</span></h2><span class="spacer"></span>
+    <span class="pill gold">${icon('star', 'pill-ic')}${S.stars}</span>
   </div>`;
 }
 app.addEventListener('click', (e) => {
@@ -404,10 +424,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
 /* ================= schermen ================= */
 const MODES = {
-  calm: { title: 'Rustig oefenen', emoji: '🧘', cls: 'm-calm' },
-  voice: { title: 'Hardop zeggen', emoji: '🎤', cls: 'm-voice' },
-  juf: { title: 'Juf vraagt!', emoji: '🙋', cls: 'm-juf' },
-  test: { title: 'Proeftoets', emoji: '📝', cls: 'm-test' },
+  calm: { title: 'Rustig oefenen', ico: 'calm', cls: 'm-calm' },
+  voice: { title: 'Hardop zeggen', ico: 'mic', cls: 'm-voice' },
+  juf: { title: 'Juf vraagt!', ico: 'juf', cls: 'm-juf' },
+  test: { title: 'Proeftoets', ico: 'test', cls: 'm-test' },
 };
 
 const SCREENS = {
@@ -416,7 +436,7 @@ const SCREENS = {
     let av = AVATARS[Math.floor(Math.random() * AVATARS.length)];
     const draw = () => {
       app.innerHTML = `
-        ${extra ? topbar('➕ Nieuwe speler', 'who') : ''}
+        ${extra ? topbar('Nieuwe speler', 'who', 'plus') : ''}
         <div class="card stack center" style="max-width:560px;margin:${extra ? '0' : '6vh'} auto 0">
           ${owl('cheer', 'owl-xl')}
           <h1>${extra ? 'Wie is de nieuwe speler?' : 'Welkom bij Tafelheld!'}</h1>
@@ -439,10 +459,10 @@ const SCREENS = {
   // Wie gaat er oefenen? (alleen als er meer spelers zijn, of via de spelerknop)
   who() {
     app.innerHTML = `
-      ${P.current ? topbar('👋 Wie gaat er oefenen?') : '<h1 class="center" style="margin:4vh 0 18px">👋 Wie gaat er oefenen?</h1>'}
+      ${P.current ? topbar('Wie gaat er oefenen?') : '<h1 class="center" style="margin:4vh 0 18px">Wie gaat er oefenen?</h1>'}
       <div class="players">
         ${P.list.map((p) => `<button class="player ${p.id === P.current ? 'last' : ''}" data-id="${p.id}"><span class="av">${p.avatar}</span><b>${esc(p.name)}</b></button>`).join('')}
-        <button class="player add" id="addp"><span class="av">➕</span><b>Nieuwe speler</b></button>
+        <button class="player add" id="addp"><span class="av">${icon('plus')}</span><b>Nieuwe speler</b></button>
       </div>`;
     app.querySelectorAll('.player[data-id]').forEach((b) => (b.onclick = () => { switchPlayer(b.dataset.id); sessionStorage.setItem('tafelheld-gekozen', '1'); go('home'); }));
     $('#addp').onclick = () => go('name', { extra: true });
@@ -456,15 +476,15 @@ const SCREENS = {
     const lastTest = S.history[S.history.length - 1];
     let known = 0; for (let x = 1; x <= 10; x++) for (let y = 1; y <= 10; y++) if (factState(x, y) === 'good') known++;
     const modeCard = (cls, attrs, ico, title, sub, chip = '') => `<button class="mode ${cls}" ${attrs}>
-      <span class="ico">${ico}</span><span class="mtxt"><b>${title}</b><span>${sub}</span>${chip ? `<em>${chip}</em>` : ''}</span><span class="arrow">›</span></button>`;
+      <span class="ico">${icon(ico)}</span><span class="mtxt"><b>${title}</b><span>${sub}</span>${chip ? `<em>${chip}</em>` : ''}</span><span class="arrow"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>`;
     app.innerHTML = `
       <div class="topbar">
         <button class="avatar-chip" data-go="who" aria-label="Wissel van speler"><span class="av">${S.avatar}</span>${esc(S.name)}</button>
-        <span class="pill gold">⭐ ${S.stars}</span>
-        ${S.streak > 1 ? `<span class="pill" title="Dagen achter elkaar geoefend">🔥 ${S.streak} dagen</span>` : ''}
+        <span class="pill gold">${icon('star', 'pill-ic')}${S.stars}</span>
+        ${S.streak > 1 ? `<span class="pill fire" title="Dagen achter elkaar geoefend">${icon('fire', 'pill-ic')}${S.streak}</span>` : ''}
         <span class="spacer"></span>
         <button class="btn ghost" id="install" hidden>📲 Installeren</button>
-        <button class="icon-btn" data-go="settings" aria-label="Instellingen">⚙️</button>
+        <button class="navbtn round" data-go="settings" aria-label="Instellingen">${icon('settings')}</button>
       </div>
       <div class="card row" id="installcard" hidden style="margin-bottom:16px;background:#fff8dd;border:3px solid #ffc53d">
         <span style="font-size:36px">📲</span>
@@ -476,18 +496,18 @@ const SCREENS = {
         ${owl('happy', 'owl-hero')}
         <div class="hero-txt">
           <h1>${greet} ${esc(S.name)}!</h1>
-          <div class="speech"><b>💡 Tip van Uil</b><br>${tipOfDay()}</div>
+          <div class="speech"><b>Tip van Uil</b><br>${tipOfDay()}</div>
         </div>
       </div>
       <div class="modes">
-        ${modeCard('m-calm', 'data-go="setup" data-mode="calm"', '🧘', 'Rustig oefenen', 'In je eigen tempo. Geen klok, wel tips.')}
-        ${modeCard('m-voice', 'data-go="setup" data-mode="voice"', '🎤', 'Hardop zeggen', 'Zeg het antwoord, Uil luistert mee.')}
-        ${modeCard('m-juf', 'data-go="setup" data-mode="juf"', '🙋', 'Juf vraagt!', 'Oefen voor als de juf jou iets vraagt en de klas kijkt.')}
-        ${modeCard('m-test', 'data-go="setup" data-mode="test"', '📝', 'Proeftoets', 'Op papier of mondeling, met een cijfer.', lastTest ? `Laatste cijfer: ${lastTest.grade}` : '')}
-        ${hard.length ? modeCard('m-hard', 'id="hard"', '💪', 'Lastige sommen', `${hard.length} ${hard.length === 1 ? 'som' : 'sommen'} om nog even te oefenen.`) : ''}
-        ${modeCard('m-games', 'data-go="games"', '🎮', 'Spelletjes', 'Ballonnen, memory en de raketrace.', 'Win bekers!')}
-        ${modeCard('m-cabinet', 'data-go="cabinet"', '🏆', 'Mijn prijzenkast', 'Al je bekers in een echte vitrinekast.', `${trophyCount()} van ${TROPHIES.length} bekers`)}
-        ${modeCard('m-stars', 'data-go="progress"', '🏅', 'Mijn medailles', 'Kijk hoe goed je alle tafels al kent.', `${known} van 100 sommen kun je al!`)}
+        ${modeCard('m-calm', 'data-go="setup" data-mode="calm"', 'calm', 'Rustig oefenen', 'In je eigen tempo. Geen klok, wel tips.')}
+        ${modeCard('m-voice', 'data-go="setup" data-mode="voice"', 'mic', 'Hardop zeggen', 'Zeg het antwoord, Uil luistert mee.')}
+        ${modeCard('m-juf', 'data-go="setup" data-mode="juf"', 'juf', 'Juf vraagt!', 'Oefen voor als de juf jou iets vraagt en de klas kijkt.')}
+        ${modeCard('m-test', 'data-go="setup" data-mode="test"', 'test', 'Proeftoets', 'Op papier of mondeling, met een cijfer.', lastTest ? `Laatste cijfer: ${lastTest.grade}` : '')}
+        ${hard.length ? modeCard('m-hard', 'id="hard"', 'hard', 'Lastige sommen', `${hard.length} ${hard.length === 1 ? 'som' : 'sommen'} om nog even te oefenen.`) : ''}
+        ${modeCard('m-games', 'data-go="games"', 'games', 'Spelletjes', 'Ballonnen, memory en de raketrace.', 'Win bekers!')}
+        ${modeCard('m-cabinet', 'data-go="cabinet"', 'trophy', 'Mijn prijzenkast', 'Al je bekers in een echte vitrinekast.', `${trophyCount()} van ${TROPHIES.length} bekers`)}
+        ${modeCard('m-stars', 'data-go="progress"', 'medal', 'Mijn medailles', 'Kijk hoe goed je alle tafels al kent.', `${known} van 100 sommen kun je al!`)}
       </div>
       <p class="center muted" style="font-size:13px;margin-top:24px">Tafelheld versie ${VERSION}${window.BUILD ? ' · ' + window.BUILD : ''}</p>`;
     if (installEvt) $('#install').hidden = false;
@@ -518,7 +538,7 @@ const SCREENS = {
     let tlen = S.settings.testLength;
     const draw = () => {
       app.innerHTML = `
-        ${topbar(m.emoji + ' ' + m.title)}
+        ${topbar(m.title, 'home', m.ico)}
         <div class="stack">
           <div class="card stack">
             <h3>Welke tafels?</h3>
@@ -578,7 +598,7 @@ const SCREENS = {
 
   jufIntro({ tables, level }) {
     app.innerHTML = `
-      ${topbar('🙋 Juf vraagt!')}
+      ${topbar('Juf vraagt!', 'home', 'juf')}
       <div class="card stack center" style="max-width:640px;margin:0 auto">
         <h2>Eerst even rustig worden</h2>
         <div class="breathe" id="br">Adem in…</div>
@@ -602,7 +622,7 @@ const SCREENS = {
     const started = Date.now();
     const date = new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
     app.innerHTML = `
-      ${topbar('📝 Proeftoets')}
+      ${topbar('Proeftoets', 'home', 'test')}
       <div class="sheet" id="sheet">
         <div class="sheet-head"><span>Naam: <u>${esc(S.name)}</u></span><span>Datum: <u>${date}</u></span><span>Tafels: <u>${tables.join(', ')}</u></span></div>
         <div class="sums">
@@ -680,7 +700,7 @@ const SCREENS = {
     }
     const hist = S.history.slice(-8).reverse();
     app.innerHTML = `
-      ${topbar('🏆 Mijn medailles')}
+      ${topbar('Mijn medailles', 'home', 'medal')}
       <div class="stack">
         <div class="tprog">
           ${Array.from({ length: 10 }, (_, i) => i + 1).map((t) => {
@@ -704,7 +724,7 @@ const SCREENS = {
 
   settings() {
     app.innerHTML = `
-      ${topbar('⚙️ Instellingen')}
+      ${topbar('Instellingen', 'home', 'settings')}
       <div class="stack" style="max-width:640px;margin:0 auto">
         <div class="card stack">
           <label class="field">Naam<input type="text" id="nm" maxlength="20" value="${esc(S.name)}"></label>
@@ -844,7 +864,7 @@ function renderPlay() {
 
   app.innerHTML = `
     <div class="topbar">
-      <button class="icon-btn" data-go="home" aria-label="Stoppen">✖️</button>
+      <button class="navbtn round" data-go="home" aria-label="Stoppen en naar het hoofdmenu">${icon('home')}</button>
       <div class="path" role="progressbar" aria-valuenow="${sess.i}" aria-valuemax="${sess.deck.length}" aria-label="Som ${sess.i + 1} van ${sess.deck.length}">
         ${sess.deck.map((_, k) => { const r = sess.results[k]; return `<i class="${k < sess.results.length ? (r.ok ? 'ok' : 'no') : k === sess.i ? 'now' : ''}"></i>`; }).join('')}
       </div>
