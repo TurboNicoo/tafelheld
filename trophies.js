@@ -1,12 +1,21 @@
 'use strict';
 /* Bekers en de 3D-prijzenkast. Gebruikt de globale functies uit app.js (S, save, go, owl, ...). */
 
-const GAME_NAMES = { balloon: 'Ballonnen knallen', memory: 'Tafel-memory', rocket: 'Raketrace' };
-const GAME_GOALS = {
-  balloon: ['Knal 6 goede ballonnen.', 'Knal 12 goede ballonnen.', 'Knal 18 goede ballonnen.'],
-  memory: ['Speel memory helemaal uit.', 'Speel memory uit in 12 beurten of minder.', 'Speel memory uit in 8 beurten of minder.'],
-  rocket: ['Vlieg 7 stappen hoog.', 'Vlieg 13 stappen hoog.', 'Vlieg 20 stappen hoog.'],
-};
+// Spelletjes: naam, symbool, vanaf welk niveau vrij (1 = meteen) en de doelen voor brons/zilver/goud.
+const GAME_DEFS = [
+  { id: 'balloon', name: 'Ballonnen knallen', em: '🎈', lv: 1, goals: [6, 12, 18], unit: 'goede ballonnen knallen' },
+  { id: 'memory', name: 'Tafel-memory', em: '🃏', lv: 1, goals: null },
+  { id: 'rocket', name: 'Bonno vliegt', em: '🦸', lv: 1, goals: [7, 13, 20], unit: 'keer omhoog vliegen' },
+  { id: 'truefalse', name: 'Waar of niet waar?', em: '✅', lv: 2, goals: [10, 18, 26], unit: 'keer goed kiezen' },
+  { id: 'missing', name: 'Wat mist er?', em: '🔎', lv: 3, goals: [6, 11, 16], unit: 'keer het missende getal vinden' },
+  { id: 'stairs', name: 'Tafeltrap', em: '🪜', lv: 4, goals: [8, 15, 22], unit: 'treden omhoog klimmen' },
+  { id: 'sprint', name: 'Tafelsprint', em: '⚡', lv: 5, goals: [8, 14, 20], unit: 'sommen goed typen in 1 minuut' },
+];
+const GAME_NAMES = Object.fromEntries(GAME_DEFS.map((d) => [d.id, d.name]));
+const GAME_EM = Object.fromEntries(GAME_DEFS.map((d) => [d.id, d.em]));
+const GAME_GOALS = Object.fromEntries(GAME_DEFS.map((d) => [d.id, d.goals
+  ? d.goals.map((n) => `${n} ${d.unit}.`)
+  : ['Speel memory helemaal uit.', 'Speel memory uit met hooguit 2 keer zoveel beurten als paren.', 'Speel memory uit met hooguit 2 beurten meer dan paren.']]));
 const allGold = () => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every((t) => mastery(t) === 100);
 const goldCount = () => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((t) => mastery(t) === 100).length;
 
@@ -26,9 +35,9 @@ const TROPHIES = [
   { id: 'goud1', name: 'Gouden tafel', how: 'Haal goud op een tafel: alle 10 sommen groen.', tier: 'goud', em: '🏅', test: () => goldCount() >= 1 },
   { id: 'goud5', name: 'Vijf keer goud', how: 'Haal goud op 5 tafels.', tier: 'goud', em: '🎖️', test: () => goldCount() >= 5 },
   { id: 'ster1000', name: 'Sterrenregen', how: 'Verzamel 1000 sterren.', tier: 'goud', em: '💫', test: () => S.stars >= 1000 },
-  ...['balloon', 'memory', 'rocket'].flatMap((g) => ['brons', 'zilver', 'goud'].map((tier, k) => ({
+  ...GAME_DEFS.map((d) => d.id).flatMap((g) => ['brons', 'zilver', 'goud'].map((tier, k) => ({
     id: `${g}-${tier}`, name: `${GAME_NAMES[g]}: ${tier}`, how: GAME_GOALS[g][k], tier,
-    em: { balloon: '🎈', memory: '🃏', rocket: '🚀' }[g], game: g,
+    em: GAME_EM[g], game: g,
     test: (c) => c.event === 'game' && c.game === g && c.tierWon >= k + 1,
   }))),
   { id: 'kampioen', name: 'Tafelkampioen', how: 'Haal goud op alle 10 tafels. De mooiste beker van allemaal!', tier: 'diamant', em: '👑', test: allGold },

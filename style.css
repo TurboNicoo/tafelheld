@@ -880,3 +880,84 @@ body.taal .mi-label { right: 60px; }
 body.taal .mi-chip { top: auto; bottom: 62px; }
 .hear { font-size: 26px; flex: none; }
 body.taal .bubble-fb { font-size: 22px; }
+
+/* =================== Spelletjes 3.2 =================== */
+.games-hero { display: flex; align-items: center; gap: 12px; background: rgba(255, 255, 255, .14); border: 2px solid rgba(255, 255, 255, .25); border-radius: 24px; padding: 10px 14px; }
+.games-hero img { height: 110px; flex: none; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .3)); }
+.games-hero b { font-size: 19px; }
+.gcard.locked { filter: grayscale(.85) brightness(.85); cursor: pointer; padding-top: 140px; }
+.gcard.locked .glock small { font-size: 14px; }
+.glock { position: absolute; left: 0; right: 0; top: 18px; display: flex; flex-direction: column; align-items: center; gap: 2px; z-index: 2; text-shadow: 0 2px 4px rgba(0, 0, 0, .5); }
+.glock .ic { width: 64px; height: 64px; }
+.glock b { font-size: 20px; }
+.gnew { position: absolute; right: 12px; top: 12px; z-index: 2; background: linear-gradient(180deg, #ff7a9c, #f0479f); color: #fff; font-weight: 700; padding: 6px 12px; border-radius: 999px; box-shadow: 0 4px 0 #b82a74; animation: nowp 1.4s infinite; }
+.g-tf { background: linear-gradient(145deg, #2ec4b6, #138a7f); } .g-tf { --gfade: #138a7f; }
+.g-missing { background: linear-gradient(145deg, #ffb22c, #e07000); --gfade: #e07000; }
+.g-stairs { background: linear-gradient(145deg, #7b8cff, #4a56d6); --gfade: #4a56d6; }
+.g-sprint { background: linear-gradient(145deg, #ff5d73, #b8203d); --gfade: #b8203d; }
+.gtitle { display: flex; align-items: center; gap: 8px; margin: -6px 0 8px; color: #fff; }
+.glv { margin-left: auto; font-size: 14px; background: rgba(255, 255, 255, .2); padding: 4px 10px; border-radius: 999px; }
+
+/* Bonno in de spellen */
+.gbonno { position: absolute; right: 6px; bottom: 0; height: 150px; z-index: 3; pointer-events: none; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .35)); }
+.gbonno.static { position: static; height: 110px; flex: none; }
+.gbonno.hop { animation: hop .5s cubic-bezier(.3, 1.8, .5, 1); }
+.gbonno.nope { animation: shake .4s; }
+@keyframes hop { 40% { transform: translateY(-24px) scale(1.06); } }
+.balloon-sky { background-size: cover; background-position: center bottom; }
+.balloon-sky .balloon { z-index: 2; }
+
+/* Memory */
+.mem-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.mem-head .speech { margin: 0; flex: 1; }
+.mface.back { overflow: hidden; }
+.mface.back img { width: 62%; height: auto; max-height: 88%; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .3)); }
+.memory.m16 { grid-template-columns: repeat(4, 1fr); }
+.memory.m16 .mcard { aspect-ratio: 4 / 5; }
+
+/* Bonno vliegt */
+.space { height: 250px; }
+.sky-base { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; background-size: cover; background-position: center bottom; opacity: calc(1 - var(--h) * 1.6); transition: opacity 1s; }
+.flyer { position: absolute; left: 50%; bottom: 14px; width: 96px; margin-left: -48px; z-index: 2; animation: hover 1.6s ease-in-out infinite; }
+.flyer img { width: 100%; display: block; transform: rotate(-8deg); filter: drop-shadow(0 8px 8px rgba(0, 0, 0, .35)); }
+.trail { position: absolute; left: 30%; right: 30%; top: 80%; height: 90px; border-radius: 40px; background: linear-gradient(180deg, rgba(255, 220, 120, .8), rgba(255, 255, 255, 0)); filter: blur(4px); }
+.space.boost .flyer { animation: boost .6s ease-out; }
+.flyer.shake { animation: shake .4s; }
+.sight { z-index: 3; }
+.alt { z-index: 3; }
+
+/* Keuzespellen */
+.gscene { position: relative; height: 190px; border-radius: 26px; border: 4px solid #fff; background-size: cover; background-position: center; overflow: hidden; box-shadow: var(--shadow); }
+.gscene .gbonno { height: 170px; }
+.gq.big { font-size: clamp(36px, 10vw, 58px); margin: 12px 0; }
+.tf-ans { color: #ffd23f; }
+.hole { display: inline-block; min-width: 1.2em; padding: 0 .15em; border-radius: 14px; background: rgba(255, 255, 255, .2); border: 3px dashed #ffd23f; color: #ffd23f; }
+.chalk { position: absolute; left: 30%; top: 22%; width: 40%; text-align: center; color: #fff; font-size: 26px; font-weight: 700; z-index: 2; }
+.chalk .hole { border-color: #fff; color: #fff; font-size: .9em; }
+.choices.six { grid-template-columns: repeat(3, 1fr); }
+.choices.six .choice { min-height: 70px; font-size: 32px; }
+.choices.two .choice { min-height: 96px; font-size: 30px; }
+.choice.cyes { background: #22b35e; box-shadow: 0 6px 0 #178746; }
+.choice.cno { background: #e8434f; box-shadow: 0 6px 0 #b62632; }
+
+/* Tafeltrap */
+.stairs { position: absolute; left: 8px; right: 120px; bottom: 6px; top: 8px; z-index: 1; }
+.stairs i {
+  position: absolute; left: calc(var(--j) * 10%); bottom: calc(var(--j) * 8.5%); width: 11%; height: 14%; border-radius: 6px;
+  background: linear-gradient(180deg, #fff, #d9d2ff); box-shadow: 0 4px 0 #8a7fd0; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 12px; color: #4a3fb0;
+}
+.stairs i.done { background: linear-gradient(180deg, #8cf08c, #25a845); color: #fff; box-shadow: 0 4px 0 #178746; }
+.stairs i.now { background: linear-gradient(180deg, #fff6c4, #ffd23f); box-shadow: 0 4px 0 #c98f00, 0 0 0 3px #fff; }
+.gscene:has(.stairs) .gbonno { height: 96px; right: auto; left: 8px; bottom: 30px; transition: left .4s ease-out, bottom .4s cubic-bezier(.3, 1.6, .5, 1); }
+.stairs { right: 70px; }
+
+/* Sprint */
+.sprint-top { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.sprint-top .qcard { flex: 1; padding: 16px 10px; }
+.sprint-top .question { font-size: clamp(34px, 9vw, 54px); }
+.answer-box.ok { background: var(--good-bg); color: var(--good); border-color: var(--good); }
+.answer-box.bad { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); animation: shake .4s; }
+
+body.rustig .gscene, body.rustig .sky-base { background-image: none !important; background: #dfe9ff; }
+body.rustig .balloon-sky { background-image: none !important; }
+body.rustig .gtitle { color: var(--ink); }
