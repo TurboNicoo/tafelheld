@@ -32,10 +32,10 @@ const nOpts = () => (gameLv() >= 3 ? 6 : 4);
 const GAME_INFO = {
   balloon: { ico: 'balloon', bg: 'park', cls: 'g-balloon', desc: 'Tik op de ballon met het goede antwoord, voordat hij wegvliegt!' },
   memory: { ico: 'cards', bg: 'toren', cls: 'g-memory', desc: 'Draai kaartjes om en zoek de som en het antwoord die bij elkaar horen.' },
-  rocket: { ico: 'rocket', bg: 'wolkenbasis', cls: 'g-rocket', desc: 'Kies het goede antwoord en Bonno vliegt omhoog, tot in de ruimte!' },
+  rocket: { ico: 'rocket', bg: 'wolkenbasis', cls: 'g-rocket', desc: `Kies het goede antwoord en ${heroName()} vliegt omhoog, tot in de ruimte!` },
   truefalse: { ico: 'star', bg: 'straat', cls: 'g-tf', desc: 'Klopt de som? Tik zo snel je kunt op Waar of Niet waar.' },
   missing: { ico: 'test', bg: 'klas', cls: 'g-missing', desc: 'Er mist een getal: ? × 6 = 42. Welk getal hoort op de plek van het vraagteken?' },
-  stairs: { ico: 'hard', bg: 'toren', cls: 'g-stairs', desc: 'Tel met sprongen van de tafel: 7, 14, 21… Help Bonno de trap op!' },
+  stairs: { ico: 'hard', bg: 'toren', cls: 'g-stairs', desc: `Tel met sprongen van de tafel: 7, 14, 21… Help ${heroName()} de trap op!` },
   sprint: { ico: 'clock', bg: 'straat', cls: 'g-sprint', desc: 'Typ zo veel mogelijk antwoorden in één minuut. Voor echte kampioenen!' },
 };
 SCREENS.games = function () {
@@ -64,7 +64,7 @@ SCREENS.games = function () {
       ${topbar('Spelletjes', 'home', 'games')}
       <div class="stack">
         <div class="games-hero">
-          <img src="img/helden/bonno-springen.webp" alt="">
+          <img src="img/helden/${HERO()}-springen.webp" alt="">
           <div><b>${free} van de ${GAME_DEFS.length} spelletjes vrij</b><br>Ga een niveau omhoog en speel een nieuw spel vrij. Hoe hoger je niveau, hoe moeilijker de spelletjes!</div>
         </div>
         <div class="card stack">
@@ -137,9 +137,9 @@ function runTimer(ms, my, onEnd) {
 // Bonno reageert in het spel
 function bonnoReact(ok) {
   const b = $('#gbonno'); if (!b) return;
-  b.src = `img/helden/bonno-${ok ? rand(['juichen', 'springen']) : 'denken'}.webp`;
+  b.src = `img/helden/${HERO()}-${ok ? rand(['juichen', 'springen']) : 'denken'}.webp`;
   b.classList.remove('hop', 'nope'); void b.offsetWidth; b.classList.add(ok ? 'hop' : 'nope');
-  clearTimeout(b._t); b._t = setTimeout(() => { if (b.isConnected) b.src = 'img/helden/bonno-wijzen.webp'; }, 900);
+  clearTimeout(b._t); b._t = setTimeout(() => { if (b.isConnected) b.src = `img/helden/${HERO()}-wijzen.webp`; }, 900);
 }
 const gameSecs = () => (taalhulp() ? 90 : 60);
 
@@ -151,7 +151,7 @@ SCREENS.balloon = function () {
   app.innerHTML = `${gameHeader('balloon', '🎈 0')}
     <div class="gq" id="gq">${q[0]} × ${q[1]} = ?</div>
     <div class="balloon-sky" id="sky" style="background-image:linear-gradient(180deg,rgba(143,211,255,.2),rgba(255,255,255,.1)),url(img/plek/park.webp)">
-      <img class="gbonno" id="gbonno" src="img/helden/bonno-wijzen.webp" alt="Bonno"></div>`;
+      <img class="gbonno" id="gbonno" src="img/helden/${HERO()}-wijzen.webp" alt="${heroName()}"></div>`;
   const sky = $('#sky');
   const showQ = () => { $('#gq').textContent = `${q[0]} × ${q[1]} = ?`; $('#gq').classList.remove('flash'); void $('#gq').offsetWidth; $('#gq').classList.add('flash'); };
   const spawn = () => {
@@ -205,10 +205,10 @@ SCREENS.memory = function () {
   app.innerHTML = `
     <div class="topbar"><button class="navbtn round" data-go="games" aria-label="Terug naar de spelletjes">${icon('back')}</button>${homeBtn()}<span class="spacer"></span><span class="pill gold" id="gscore">Beurten: 0</span></div>
     <h3 class="gtitle">${icon('cards', 'tb-ic')} Tafel-memory <span class="glv">${facts.length} paren</span></h3>
-    <div class="mem-head"><img class="gbonno static" id="gbonno" src="img/helden/bonno-wijzen.webp" alt="Bonno"><div class="speech">Zoek de som en het antwoord die bij elkaar horen!</div></div>
+    <div class="mem-head"><img class="gbonno static" id="gbonno" src="img/helden/${HERO()}-wijzen.webp" alt="${heroName()}"><div class="speech">Zoek de som en het antwoord die bij elkaar horen!</div></div>
     <div class="memory ${cards.length > 14 ? 'm16' : ''}" id="mem">${cards.map((c, i) => `
       <button class="mcard" data-i="${i}" aria-label="Kaartje ${i + 1}">
-        <span class="mface back"><img src="img/helden/bonno-zwaaien.webp" alt=""></span>
+        <span class="mface back"><img src="img/helden/${HERO()}-zwaaien.webp" alt=""></span>
         <span class="mface front ${c.sum ? 'sum' : 'ans'}" style="--tc:${color(c.t)}">${c.label}</span>
       </button>`).join('')}</div>`;
   app.querySelectorAll('.mcard').forEach((el) => (el.onclick = () => {
@@ -241,7 +241,7 @@ SCREENS.rocket = function () {
       <div class="stars-bg"></div>
       <div class="sky-base" style="background-image:url(img/plek/wolkenbasis.webp)"></div>
       <div class="sight" id="sight"></div>
-      <div class="flyer" id="rocket"><span class="trail"></span><img src="img/helden/bonno-springen.webp" alt="Bonno vliegt"></div>
+      <div class="flyer" id="rocket"><span class="trail"></span><img src="img/helden/${HERO()}-springen.webp" alt="${heroName()} vliegt"></div>
       <div class="alt" id="alt">Hoogte: 0</div>
     </div>
     <div class="gq" id="gq"></div>
@@ -280,7 +280,7 @@ function choiceGame(g, { scene, make, sceneHtml = '', onRight }) {
   const my = epoch;
   let score = 0; let run = 0; let bestRun = 0; let over = false; let missed = false; let cur = null;
   app.innerHTML = `${gameHeader(g, `${GAME_EM[g]} 0`)}
-    <div class="gscene" style="background-image:url(img/plek/${scene}.webp)">${sceneHtml}<img class="gbonno" id="gbonno" src="img/helden/bonno-wijzen.webp" alt="Bonno"></div>
+    <div class="gscene" style="background-image:url(img/plek/${scene}.webp)">${sceneHtml}<img class="gbonno" id="gbonno" src="img/helden/${HERO()}-wijzen.webp" alt="${heroName()}"></div>
     <div class="gq big" id="gq"></div>
     <div class="choices" id="choices"></div>`;
   const draw = () => {
@@ -386,7 +386,7 @@ SCREENS.sprint = function () {
   const my = epoch;
   let score = 0; let q = nextQ(); let input = ''; let run = 0; let bestRun = 0; let over = false; let missed = false;
   app.innerHTML = `${gameHeader('sprint', '⚡ 0')}
-    <div class="sprint-top"><img class="gbonno static" id="gbonno" src="img/helden/bonno-wijzen.webp" alt="Bonno">
+    <div class="sprint-top"><img class="gbonno static" id="gbonno" src="img/helden/${HERO()}-wijzen.webp" alt="${heroName()}">
       <div class="card qcard"><div class="question"><span id="sq"></span><span class="x">=</span><span class="answer-box" id="sbox">?</span></div></div></div>
     <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-d="${d}">${d}</button>`).join('')}<button class="del" data-d="del">⌫</button><button data-d="0">0</button><button class="ok" data-d="ok">✓</button></div>`;
   const show = () => { $('#sq').textContent = `${q[0]} × ${q[1]}`; input = ''; $('#sbox').textContent = '?'; $('#sbox').className = 'answer-box'; };

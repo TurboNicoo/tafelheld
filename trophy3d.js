@@ -194,7 +194,7 @@ export function cabinetView(canvas, items, perRow, onPick, opts = {}) {
 
   const woodTex = woodTexture();
   const wood = new T.MeshPhysicalMaterial({ map: woodTex, color: 0x9a6440, roughness: 0.42, clearcoat: 0.8, clearcoatRoughness: 0.2 });
-  const velvet = new T.MeshStandardMaterial({ map: velvetTexture(), roughness: 0.95, metalness: 0 });
+  const velvet = new T.MeshStandardMaterial({ map: velvetTexture(opts.velvet), roughness: 0.95, metalness: 0 });
   const box = (w, h, d, m, x, y, z) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; cab.add(o); return o; };
   const th = 0.16;
   box(W + th * 2, H + th * 2, 0.08, velvet, 0, H / 2, -D / 2); // achterwand
@@ -343,11 +343,11 @@ function woodTexture() {
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping;
   return t;
 }
-function velvetTexture() {
+function velvetTexture(cols) {
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const g = c.getContext('2d');
   const grd = g.createRadialGradient(128, 60, 10, 128, 128, 200);
-  grd.addColorStop(0, '#5b3f9e'); grd.addColorStop(1, '#22174a');
+  grd.addColorStop(0, (cols && cols[0]) || '#5b3f9e'); grd.addColorStop(1, (cols && cols[1]) || '#22174a');
   g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
   const img = g.getImageData(0, 0, 256, 256);
   for (let i = 0; i < img.data.length; i += 4) { const n = (Math.random() - 0.5) * 14; img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n; }

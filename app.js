@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '3.5';
+const VERSION = '3.6';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11,10 +11,13 @@ const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 /* ---------------- Bonno (held) ---------------- */
 // mood: 'happy' (kijkt), 'cheer' (juicht), 'think' (denkt mee na een foutje)
-// Bonno (held van Team Bonno) in een houding: happy = zwaaien, cheer = juichen, think = denken, point = wijzen, jump = springen
+// Je eigen held: Bonno of Lettie (Team Bonno). Zonder keuze: Tafelkoningin → Lettie, anders Bonno.
+const HERO = () => (S && (S.hero || (S.royal === 'koningin' ? 'lettie' : 'bonno'))) || 'bonno';
+const heroName = () => (HERO() === 'lettie' ? 'Lettie' : 'Bonno');
+// De held in een houding: happy = zwaaien, cheer = juichen, think = denken, point = wijzen, jump = springen
 const POSES = { happy: 'zwaaien', cheer: 'juichen', think: 'denken', point: 'wijzen', jump: 'springen', sad: 'verdrietig' };
 function owl(mood = 'happy', cls = '') {
-  return `<img class="owl bonno owl-${mood} ${cls}" src="img/helden/bonno-${POSES[mood] || 'zwaaien'}.webp" alt="Bonno" draggable="false">`;
+  return `<img class="owl bonno owl-${mood} ${cls}" src="img/helden/${HERO()}-${POSES[mood] || 'zwaaien'}.webp" alt="${heroName()}" draggable="false">`;
 }
 const TIPS = [
   'Keer 10 is makkelijk: zet er een 0 achter. 7 × 10 = 70!',
@@ -283,7 +286,7 @@ const SPEECH_ERR = {
   'service-not-allowed': 'Spraakherkenning is uitgeschakeld in deze browser.',
   'audio-capture': 'Ik vind geen microfoon. Is er een microfoon aangesloten?',
   network: 'De spraakdienst van de browser is niet bereikbaar. Typ je antwoord, of zet bij ⚙️ "Op dit apparaat" aan.',
-  'offline-load': 'Bonno kon het luister-bestand niet laden. Check de internetverbinding (eenmalig nodig) en druk nog eens op 🎤.',
+  'offline-load': 'Ik kon het luister-bestand niet laden. Check de internetverbinding (eenmalig nodig) en druk nog eens op 🎤.',
   unsupported: 'Deze browser kan niet luisteren. Typ je antwoord.',
   'audio-stuck': 'De microfoon start niet goed op. Druk op de microfoonknop 🎤 om het nog eens te proberen.',
   'silent-mic': /Mac/.test(navigator.platform)
@@ -353,6 +356,8 @@ let currentScreen = '';
 // Rustige weergave (bijv. TOS): body-klasse zet beweging, drukke plaatjes en confetti uit.
 function applyLook() {
   document.body.classList.toggle('rustig', !!(S.settings && S.settings.rustig));
+  document.body.classList.toggle('hero-lettie', HERO() === 'lettie');
+  const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = HERO() === 'lettie' ? '#0f1f55' : '#2a1d78';
   document.body.classList.toggle('taal', taalhulp());
 }
 // Taalhulp: 🔊 op knoppen en de som nog een keer horen.
@@ -390,6 +395,12 @@ document.addEventListener('keydown', (e) => { if (onKey) onKey(e); });
   });
 }
 
+// Keuze tussen de twee helden (welkom en instellingen)
+function heroPicker(cur) {
+  return `<div class="heropick">${[['bonno', 'Bonno', 'Paars met een cape'], ['lettie', 'Lettie', 'Blauw en supersnel']].map(([id, nm, sub]) => `
+    <button type="button" data-hero="${id}" class="hp-${id} ${cur === id ? 'on' : ''}" aria-pressed="${cur === id}">
+      <img src="img/helden/${id}-zwaaien.webp" alt=""><b>${nm}</b><small>${sub}</small></button>`).join('')}</div>`;
+}
 function homeBtn() { return `<button class="navbtn" data-go="home" aria-label="Naar het hoofdmenu">${icon('home')}<span>Menu</span></button>`; }
 function topbar(title, back = 'home', ico = '') {
   return `<div class="topbar">
@@ -435,22 +446,25 @@ const SCREENS = {
   // Nieuwe speler aanmaken
   name({ extra } = {}) {
     let av = AVATARS[Math.floor(Math.random() * AVATARS.length)];
-    let royal = null; let calm = false; let taal = false;
+    let royal = null; let calm = false; let taal = false; let hero = null;
+    const heroNow = () => hero || (royal === 'koningin' ? 'lettie' : 'bonno');
     const draw = () => {
       app.innerHTML = `
         ${extra ? topbar('Nieuwe speler', 'who', 'plus') : ''}
         <div class="card stack center" style="max-width:560px;margin:${extra ? '0' : '6vh'} auto 0">
-          ${owl('cheer', 'owl-xl')}
+          <img class="owl owl-xl hero-welcome" src="img/helden/${heroNow()}-juichen.webp" alt="${heroNow() === 'lettie' ? 'Lettie' : 'Bonno'}">
           <h1>${extra ? 'Wie is de nieuwe speler?' : 'Welkom bij Tafelheld!'}</h1>
-          <p class="muted" style="font-size:19px;margin:0">Ik ben Bonno! Samen worden we kampioen in de tafels. Hoe heet jij?</p>
+          <p class="muted" style="font-size:19px;margin:0">Ik ben ${heroNow() === 'lettie' ? 'Lettie' : 'Bonno'}! Samen worden we kampioen in de tafels. Hoe heet jij?</p>
           <label class="field"><input type="text" id="nm" maxlength="20" autocomplete="off" placeholder="Jouw naam"></label>
           <p style="margin:0;font-weight:600">Kies jouw dier:</p>
           <div class="avatars">${AVATARS.map((x) => `<button class="avbtn ${x === av ? 'on' : ''}" data-av="${x}" aria-label="${x}">${x}</button>`).join('')}</div>
           <p style="margin:0;font-weight:600">Wat wil jij later worden?</p>
           <div class="seg" id="royal"><button data-v="koning" class="${royal === 'koning' ? 'on' : ''}">👑 Tafelkoning</button><button data-v="koningin" class="${royal === 'koningin' ? 'on' : ''}">👑 Tafelkoningin</button></div>
+          <p style="margin:0;font-weight:600">Met welke held ga je oefenen?</p>
+          ${heroPicker(heroNow())}
           <div class="helpers">
             <label class="switch rustig-switch" style="text-align:left"><span>🌿 Rustig beeld<small>Minder beweging en drukte. Fijn bij bijvoorbeeld CVI of als je snel afgeleid bent.</small></span><input type="checkbox" id="rustignew" ${calm ? 'checked' : ''}></label>
-            <label class="switch rustig-switch" style="text-align:left"><span>🗣️ Taalhulp<small>Bonno leest alles langzaam voor, korte zinnen, typen kan altijd en meer tijd. Fijn bij bijvoorbeeld TOS.</small></span><input type="checkbox" id="taalnew" ${taal ? 'checked' : ''}></label>
+            <label class="switch rustig-switch" style="text-align:left"><span>🗣️ Taalhulp<small>${heroName()} leest alles langzaam voor, korte zinnen, typen kan altijd en meer tijd. Fijn bij bijvoorbeeld TOS.</small></span><input type="checkbox" id="taalnew" ${taal ? 'checked' : ''}></label>
             <small class="muted">Later te wijzigen bij ⚙️ Instellingen.</small>
           </div>
           <button class="btn big" id="ok">Let's go! 🚀</button>
@@ -459,8 +473,10 @@ const SCREENS = {
       app.querySelectorAll('.avbtn').forEach((b) => (b.onclick = () => { const v = inp.value; av = b.dataset.av; draw(); $('#nm').value = v; }));
       $('#rustignew').onchange = (e) => { calm = e.target.checked; document.body.classList.toggle('rustig', calm); };
       $('#taalnew').onchange = (e) => { taal = e.target.checked; };
-      app.querySelectorAll('#royal button').forEach((b) => (b.onclick = () => { const v = $('#nm').value; royal = b.dataset.v; draw(); $('#nm').value = v; }));
-      const done = () => { const v = $('#nm').value.trim(); if (!v) { $('#nm').focus(); return; } newPlayer(v, av); S.royal = royal; S.settings.rustig = calm; S.settings.taal = taal; save(); sessionStorage.setItem('tafelheld-gekozen', '1'); go('home'); };
+      app.querySelectorAll('#royal button').forEach((b) => (b.onclick = () => { const v = $('#nm').value; royal = b.dataset.v; hero = royal === 'koningin' ? 'lettie' : 'bonno'; draw(); $('#nm').value = v; }));
+      app.querySelectorAll('.heropick button').forEach((b) => (b.onclick = () => { const v = $('#nm').value; hero = b.dataset.hero; draw(); $('#nm').value = v; }));
+      document.body.classList.toggle('hero-lettie', heroNow() === 'lettie');
+      const done = () => { const v = $('#nm').value.trim(); if (!v) { $('#nm').focus(); return; } newPlayer(v, av); S.royal = royal; S.hero = heroNow(); S.settings.rustig = calm; S.settings.taal = taal; save(); sessionStorage.setItem('tafelheld-gekozen', '1'); location.reload(); };
       $('#ok').onclick = done;
       $('#nm').onkeydown = (e) => { if (e.key === 'Enter') done(); };
     };
@@ -474,14 +490,14 @@ const SCREENS = {
       ${P.current && S.name ? topbar('Wie gaat er oefenen?') : ''}
       <div class="who-hero">
         <div class="cab-rays"></div>
-        <img src="img/helden/bonno-zwaaien.webp" alt="Bonno zwaait">
+        <img src="img/helden/${HERO()}-zwaaien.webp" alt="${heroName()} zwaait">
         <div class="speech"><b>Hoi hoi!</b><br>Wie gaat er vandaag met mij oefenen? Tik op je naam.</div>
       </div>
       <div class="players">
         ${P.list.map((p) => `<button class="player ${p.id === P.current ? 'last' : ''}" data-id="${p.id}"><span class="av">${p.avatar}</span><b>${esc(p.name)}</b></button>`).join('')}
         <button class="player add" id="addp"><span class="av">${icon('plus')}</span><b>Nieuwe speler</b></button>
       </div>`;
-    app.querySelectorAll('.player[data-id]').forEach((b) => (b.onclick = () => { switchPlayer(b.dataset.id); sessionStorage.setItem('tafelheld-gekozen', '1'); go('home'); }));
+    app.querySelectorAll('.player[data-id]').forEach((b) => (b.onclick = () => { switchPlayer(b.dataset.id); sessionStorage.setItem('tafelheld-gekozen', '1'); location.reload(); }));
     $('#addp').onclick = () => go('name', { extra: true });
   },
 
@@ -527,10 +543,10 @@ const SCREENS = {
       ${dailyMission(hard)}
       <div class="missions">
         ${mission('mi-calm', 'data-go="setup" data-mode="calm"', 'park', 'calm', 'Rustig oefenen', 'Zonder klok, met tips')}
-        ${mission('mi-voice', 'data-go="setup" data-mode="voice"', 'straat', 'mic', 'Hardop zeggen', 'Bonno luistert mee')}
-        ${mission('mi-juf', 'data-go="setup" data-mode="juf"', 'klas', 'juf', 'Juf vraagt!', 'Oefen voor in de klas', '', `<img class="mi-peek" src="img/helden/bonno-denken.webp" alt=""><span class="board">${rand([[6, 7], [8, 4], [7, 9], [3, 8]].map(([x, y]) => `${x}×${y}`))}</span>`)}
-        ${mission('mi-test', 'data-go="setup" data-mode="test"', 'toren', 'test', 'Proeftoets', 'Papier of mondeling', lastTest ? `Laatste cijfer ${lastTest.grade}` : '', '<img class="mi-peek" src="img/helden/bonno-wijzen.webp" alt="">')}
-        ${mission('mi-games wide', 'data-go="games"', 'wolkenbasis', 'games', 'Spelletjes', `${GAME_DEFS.filter(unlocked).length} van ${GAME_DEFS.length} spelletjes vrij`, 'Win bekers!', `<img class="mi-bonno" src="img/helden/bonno-springen.webp" alt="">`)}
+        ${mission('mi-voice', 'data-go="setup" data-mode="voice"', 'straat', 'mic', 'Hardop zeggen', `${heroName()} luistert mee`)}
+        ${mission('mi-juf', 'data-go="setup" data-mode="juf"', 'klas', 'juf', 'Juf vraagt!', 'Oefen voor in de klas', '', `<img class="mi-peek" src="img/helden/${HERO()}-denken.webp" alt=""><span class="board">${rand([[6, 7], [8, 4], [7, 9], [3, 8]].map(([x, y]) => `${x}×${y}`))}</span>`)}
+        ${mission('mi-test', 'data-go="setup" data-mode="test"', 'toren', 'test', 'Proeftoets', 'Papier of mondeling', lastTest ? `Laatste cijfer ${lastTest.grade}` : '', `<img class="mi-peek" src="img/helden/${HERO()}-wijzen.webp" alt="">`)}
+        ${mission('mi-games wide', 'data-go="games"', 'wolkenbasis', 'games', 'Spelletjes', `${GAME_DEFS.filter(unlocked).length} van ${GAME_DEFS.length} spelletjes vrij`, 'Win bekers!', `<img class="mi-bonno" src="img/helden/${HERO()}-springen.webp" alt="">`)}
         ${mission('mi-cabinet', 'data-go="cabinet"', '', 'trophy', 'Prijzenkast', `${trophyCount()} van ${TROPHIES.length} bekers`, '', `<span class="mi-cup" data-cup="goud|⭐|0">${cupSVG('goud', '⭐')}</span>`)}
         ${mission('mi-medals', 'data-go="progress"', '', 'medal', 'Medailles', `${known} van 100 sommen`)}
         ${hard.length ? mission('mi-hard wide', 'id="hard"', '', 'hard', 'Lastige sommen', `${hard.length} ${hard.length === 1 ? 'som' : 'sommen'} om nog even te oefenen`) : ''}
@@ -638,7 +654,7 @@ const SCREENS = {
       <div class="card stack center" style="max-width:640px;margin:0 auto">
         <h2>Eerst even rustig worden</h2>
         <div class="breathe-row">${owl('happy', 'breathe-bonno')}<div class="breathe" id="br">Adem in…</div></div>
-        <p class="muted" style="margin:0">Adem samen met Bonno in en uit.</p>
+        <p class="muted" style="margin:0">Adem samen met ${heroName()} in en uit.</p>
         <div class="tips" style="text-align:left">
           <div><b>🌬️</b><span>Vraagt de juf iets? Adem eerst <b>rustig in en uit</b>. Dat mag gewoon.</span></div>
           <div><b>🤫</b><span>Zeg de som <b>zachtjes in je hoofd</b>: "zes keer zeven…"</span></div>
@@ -769,12 +785,13 @@ const SCREENS = {
         <div class="card stack">
           <label class="field">Naam<input type="text" id="nm" maxlength="20" value="${esc(S.name)}"></label>
           <div class="field">Jouw dier<div class="avatars" id="avs">${AVATARS.map((x) => `<button class="avbtn ${x === S.avatar ? 'on' : ''}" data-av="${x}" aria-label="${x}">${x}</button>`).join('')}</div></div>
-          <label class="switch">🔊 Bonno leest de som voor<input type="checkbox" id="speak" ${S.settings.speak ? 'checked' : ''}></label>
+          <div class="field">Jouw held${heroPicker(HERO())}</div>
+          <label class="switch">🔊 ${heroName()} leest de som voor<input type="checkbox" id="speak" ${S.settings.speak ? 'checked' : ''}></label>
           <label class="switch">🎵 Geluidjes<input type="checkbox" id="sound" ${S.settings.sound ? 'checked' : ''}></label>
           <div class="helpers">
             <h3>Extra hulp</h3>
             <label class="switch rustig-switch"><span>🌿 Rustig beeld<small>Geen bewegende plaatjes en confetti, effen rustige kleuren en grotere sommen. Fijn bij bijvoorbeeld CVI of als je kind snel afgeleid is.</small></span><input type="checkbox" id="rustig" ${S.settings.rustig ? 'checked' : ''}></label>
-            <label class="switch rustig-switch"><span>🗣️ Taalhulp<small>Bonno leest alles langzaam voor, met 🔊 om het nog een keer te horen. Korte zinnen, typen kan altijd naast praten, en het klokje krijgt twee keer zoveel tijd. De plaatjes blijven, want die helpen juist. Fijn bij bijvoorbeeld TOS.</small></span><input type="checkbox" id="taal" ${S.settings.taal ? 'checked' : ''}></label>
+            <label class="switch rustig-switch"><span>🗣️ Taalhulp<small>${heroName()} leest alles langzaam voor, met 🔊 om het nog een keer te horen. Korte zinnen, typen kan altijd naast praten, en het klokje krijgt twee keer zoveel tijd. De plaatjes blijven, want die helpen juist. Fijn bij bijvoorbeeld TOS.</small></span><input type="checkbox" id="taal" ${S.settings.taal ? 'checked' : ''}></label>
           </div>
           <div class="field">Sommen per oefenronde
             <div class="seg" id="len">${[5, 10, 15, 20].map((n) => `<button data-v="${n}" class="${S.settings.length === n ? 'on' : ''}">${n}</button>`).join('')}</div>
@@ -791,7 +808,7 @@ const SCREENS = {
               ${OFF ? `<button data-v="offline" class="${S.settings.engineChosen && S.settings.engine === 'offline' ? 'on' : ''}">📱 Op dit apparaat</button>` : ''}
             </div>
           </div>
-          <p style="margin:0;font-size:15px" class="muted"><b>Automatisch:</b> via de browser als die kan luisteren, anders op dit apparaat.<br><b>Op dit apparaat:</b> Bonno luistert zelf, zonder internet. Er gaat geen geluid naar buiten. De eerste keer wordt eenmalig een luister-bestand van ±45 MB gedownload.<br>
+          <p style="margin:0;font-size:15px" class="muted"><b>Automatisch:</b> via de browser als die kan luisteren, anders op dit apparaat.<br><b>Op dit apparaat:</b> ${heroName()} luistert zelf, zonder internet. Er gaat geen geluid naar buiten. De eerste keer wordt eenmalig een luister-bestand van ±45 MB gedownload.<br>
           <b>Via de browser:</b> Chrome en Android sturen het geluid naar Google, Edge naar Microsoft, Safari naar Apple. Werkt alleen met internet.</p>
           <p style="margin:0" class="muted">Spraak: ${canListen() ? '✅ beschikbaar' : '❌ niet beschikbaar in deze browser (typen werkt wel)'} · Voorleesstem: ${nlVoice() ? '✅ ' + esc(nlVoice().name) : '⚠️ geen Nederlandse stem gevonden'}</p>
           <button class="btn ghost" id="testmic">🎤 Test de microfoon</button>
@@ -808,6 +825,7 @@ const SCREENS = {
       </div>`;
     let len = S.settings.length;
     $('#avs').querySelectorAll('.avbtn').forEach((b) => (b.onclick = () => { S.avatar = b.dataset.av; save(); $('#avs').querySelectorAll('.avbtn').forEach((x) => x.classList.toggle('on', x === b)); }));
+    app.querySelectorAll('.heropick button').forEach((b) => (b.onclick = () => { S.hero = b.dataset.hero; save(); location.hash = 'instellingen'; location.reload(); }));
     let eng = engine();
     $('#eng').querySelectorAll('button').forEach((b) => (b.onclick = () => { eng = b.dataset.v; S.settings.engine = eng; S.settings.engineChosen = eng !== 'auto'; save(); $('#eng').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
     $('#len').querySelectorAll('button').forEach((b) => (b.onclick = () => { len = +b.dataset.v; $('#len').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
@@ -835,7 +853,7 @@ const SCREENS = {
       showDiag('starten…');
       const tick = setInterval(() => { if (!listening) return clearInterval(tick); showDiag('luisteren…'); }, 500);
       const out = $('#mictest');
-      out.textContent = OFF && engine() === 'offline' && !OFF.isLoaded() ? '👂 Bonno leert luisteren… (eerste keer even geduld)' : 'Zeg maar een getal…';
+      out.textContent = OFF && engine() === 'offline' && !OFF.isLoaded() ? `👂 ${heroName()} leert luisteren… (eerste keer even geduld)` : 'Zeg maar een getal…';
       listen({
         onStart: () => (out.textContent = 'Zeg maar een getal… 👂'),
         onLevel: (v) => { const m = $('#lvlbar'); if (m) m.style.width = Math.round(v * 100) + '%'; },
@@ -985,7 +1003,7 @@ function askOut() {
 function startListening(my) {
   if (my !== epoch) return;
   listen({
-    onLoading: () => { setMic('speaking'); setHeard('👂 Bonno leert luisteren… (alleen de eerste keer, even geduld)'); },
+    onLoading: () => { setMic('speaking'); setHeard(`👂 ${heroName()} leert luisteren… (alleen de eerste keer, even geduld)`); },
     onStart: () => { setMic('listening'); setHeard('Ik luister… 👂'); setTimeout(() => { if (listening) report('luistert-3s'); }, 3000); },
     onLevel: (v) => { const m = $('#mic'); if (m) m.style.setProperty('--lvl', v.toFixed(2)); },
     onInterim: (t) => { if (my === epoch) setHeard('👂 ' + t); },

@@ -5,7 +5,7 @@
 const GAME_DEFS = [
   { id: 'balloon', name: 'Ballonnen knallen', em: '🎈', lv: 1, goals: [6, 12, 18], unit: 'goede ballonnen knallen' },
   { id: 'memory', name: 'Tafel-memory', em: '🃏', lv: 1, goals: null },
-  { id: 'rocket', name: 'Bonno vliegt', em: '🦸', lv: 1, goals: [7, 13, 20], unit: 'keer omhoog vliegen' },
+  { id: 'rocket', name: `${heroName()} vliegt`, em: '🦸', lv: 1, goals: [7, 13, 20], unit: 'keer omhoog vliegen' },
   { id: 'truefalse', name: 'Waar of niet waar?', em: '✅', lv: 2, goals: [10, 18, 26], unit: 'keer goed kiezen' },
   { id: 'missing', name: 'Wat mist er?', em: '🔎', lv: 3, goals: [6, 11, 16], unit: 'keer het missende getal vinden' },
   { id: 'stairs', name: 'Tafeltrap', em: '🪜', lv: 4, goals: [8, 15, 22], unit: 'treden omhoog klimmen' },
@@ -139,7 +139,7 @@ function trophyModal(t, { fresh }) {
     <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="${esc(t.name)}">
       <div class="modal-card tier-${t.tier}">
         ${fresh ? `<div class="ribbon">Nieuwe beker!</div>` : ''}
-        <div class="spin-wrap"><div class="spin-stage" id="spinstage"></div><img class="spin-bonno" src="img/helden/bonno-juichen.webp" alt="Bonno juicht"></div>
+        <div class="spin-wrap"><div class="spin-stage" id="spinstage"></div><img class="spin-bonno" src="img/helden/${HERO()}-juichen.webp" alt="${heroName()} juicht"></div>
         <h2>${esc(t.name)}</h2>
         <p class="tier-label">${t.tier === 'diamant' ? '💎 Diamanten beker' : t.tier[0].toUpperCase() + t.tier.slice(1) + 'en beker'}</p>
         <p style="margin:0">${esc(t.how)}</p>
@@ -185,7 +185,7 @@ SCREENS.cabinet = function ({ tab } = {}) {
     ${topbar('Mijn prijzenkast', 'home', 'trophy')}
     <div class="cab-hero">
       <div class="cab-rays"></div>
-      <img src="img/helden/bonno-wijzen.webp" alt="Bonno">
+      <img src="img/helden/${HERO()}-wijzen.webp" alt="${heroName()}">
       <div class="speech">${say}${hint ? `<br><span class="hint-next">Volgende beker: <b>${esc(hint.name)}</b><br>${esc(hint.how)}</span>` : ''}</div>
     </div>
     <div class="cab-tabs">
@@ -218,7 +218,7 @@ SCREENS.cabinet = function ({ tab } = {}) {
         c.style.aspectRatio = `${W} / ${H}`;
         wrap.innerHTML = ''; wrap.appendChild(c);
         m.cabinetView(c, list.map((t) => ({ id: t.id, tier: t.tier, em: t.em, won: !!S.trophies[t.id] })), perShelf, pick,
-          { name: `${S.name}s prijzenkast`, bonno: n ? 'img/helden/bonno-juichen.webp' : 'img/helden/bonno-zwaaien.webp' });
+          { name: `${S.name}s prijzenkast`, bonno: `img/helden/${HERO()}-${n ? 'juichen' : 'zwaaien'}.webp`, velvet: HERO() === 'lettie' ? ['#3f6fd8', '#0f1f55'] : null });
         return;
       } catch { /* val terug op 2D */ }
     }

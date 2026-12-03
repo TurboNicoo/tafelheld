@@ -100,7 +100,7 @@ SCREENS.levels = function () {
       <div class="lvr-txt"><b>${L.ico} ${lvName(n)}</b><small>${L.groep} · ${L.uitleg}</small>
         ${n > 0 ? `<small class="lvr-need">Nodig: ${Math.round(L.need * 100)}% snel goed · ${L.cups === 'alle' ? 'álle bekers' : L.cups + ' bekers'}</small>` : ''}</div>
       <span class="lvr-clock">${icon('clock')}${L.secs}s</span>
-      ${n === k ? `<img class="lvr-bonno" src="img/helden/bonno-springen.webp" alt="Bonno staat bij jouw niveau">` : ''}
+      ${n === k ? `<img class="lvr-bonno" src="img/helden/${HERO()}-springen.webp" alt="${heroName()} staat bij jouw niveau">` : ''}
     </div>`;
   };
   const g = nextGoals(k);
@@ -112,7 +112,7 @@ SCREENS.levels = function () {
         <button class="btn" data-royal="koning">👑 Tafelkoning</button><button class="btn pink" data-royal="koningin">👑 Tafelkoningin</button>
       </div></div>` : ''}
     <div class="card lv-explain">
-      <img src="img/helden/bonno-wijzen.webp" alt="">
+      <img src="img/helden/${HERO()}-wijzen.webp" alt="">
       <div><b>Zo werkt het</b><br>Je leert de tafels in dezelfde volgorde als op school. Weet je een som <b>goed én voordat het klokje op is</b>, dan telt hij als "snel goed".
       Ken je de tafels van je niveau en heb je genoeg <b>bekers</b>? Dan ga je omhoog en tikt het klokje bij <b>Juf vraagt!</b> en <b>Hardop zeggen</b> sneller.</div>
     </div>
@@ -131,9 +131,9 @@ function levelModal(k) {
     <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Niveau omhoog">
       <div class="modal-card levelup ${L.crown ? 'royal' : ''}">
         <div class="ribbon">${L.crown ? 'JIJ BENT HET!' : 'Niveau omhoog!'}</div>
-        <div class="lu-stage"><div class="rays"></div><img src="img/helden/bonno-juichen.webp" alt="Bonno juicht">${lvBadge(k, 'big')}</div>
+        <div class="lu-stage"><div class="rays"></div><img src="img/helden/${HERO()}-juichen.webp" alt="${heroName()} juicht">${lvBadge(k, 'big')}</div>
         <h2>${L.crown ? `${esc(S.name)} is ${royalName()}!` : `Je bent nu ${lvName(k)}!`}</h2>
-        <p style="margin:0">${L.crown ? 'Je kent alle tafels supersnel en je hebt alle bekers. Bonno is zó trots op jou!' : `${L.uitleg} Het klokje gaat nu sneller: <b>${prev.secs} → ${L.secs} seconden</b>.`}</p>
+        <p style="margin:0">${L.crown ? `Je kent alle tafels supersnel en je hebt alle bekers. ${heroName()} is zó trots op jou!` : `${L.uitleg} Het klokje gaat nu sneller: <b>${prev.secs} → ${L.secs} seconden</b>.`}</p>
         <button class="btn big green" id="mclose">${L.crown ? 'Hoera! 👑' : 'Joepie! 🚀'}</button>
       </div>
     </div>`);

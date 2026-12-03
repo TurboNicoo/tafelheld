@@ -1061,3 +1061,32 @@ body.rustig .daily img, body.rustig .banner-bonno { animation: none; }
 .res-bonno { position: relative; height: 190px; width: auto; filter: drop-shadow(0 10px 10px rgba(0, 0, 0, .35)); animation: hop 1.2s ease-in-out infinite; }
 body.rustig .play-scene, body.rustig .setup-hero, body.rustig .res-stage { background-image: none !important; background: #e9e4ff; }
 body.rustig .play-bonno, body.rustig .res-bonno, body.rustig .breathe-bonno { animation: none; }
+
+/* =================== Heldkeuze en Lettie-thema =================== */
+.heropick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-top: 6px; }
+.heropick button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px 12px; border-radius: 22px; border: 4px solid transparent; cursor: pointer; color: #fff; font: inherit;
+  box-shadow: 0 5px 0 rgba(20, 8, 70, .25); opacity: .75; transition: transform .15s, opacity .15s; }
+.heropick .hp-bonno { background: linear-gradient(180deg, #8f6bff, #5136d1); }
+.heropick .hp-lettie { background: linear-gradient(180deg, #5ab8ff, #1f4fb8); }
+.heropick button.on { opacity: 1; border-color: #ffd23f; transform: scale(1.04); }
+.heropick img { height: 110px; filter: drop-shadow(0 5px 5px rgba(0, 0, 0, .3)); }
+.heropick b { font-size: 20px; }
+.heropick small { font-size: 13px; opacity: .9; }
+
+html:has(body.hero-lettie) { background: #12306f; }
+body.hero-lettie { --primary: #2f7cf0; --primary-dark: #1d58c0; --mc: #d2e6ff; }
+body.hero-lettie .sky {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(140, 220, 255, .45), transparent 60%),
+    radial-gradient(ellipse 60% 40% at 100% 40%, rgba(120, 240, 255, .25), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 0% 90%, rgba(255, 170, 80, .22), transparent 60%),
+    linear-gradient(175deg, #0f1f55 0%, #1c3f9e 45%, #2766c9 75%, #2f8fd8 100%);
+}
+body.hero-lettie .lead { color: #e3f1ff; }
+body.hero-lettie .splash { background: radial-gradient(120% 80% at 50% 20%, #5ab8ff 0%, #1f4fb8 45%, #0f1f55 100%); }
+body.hero-lettie .who-hero { background: linear-gradient(180deg, #4fa8ff, #1f4fb8); }
+body.hero-lettie .heropick .hp-lettie.on { border-color: #ffb347; }
+body.hero-lettie .logo span:last-child { color: #fff; }
+body.hero-lettie .btn:not(.green):not(.orange):not(.red):not(.ghost):not(.pink) { background-color: var(--primary); }
+body.hero-lettie .trail { background: linear-gradient(180deg, rgba(140, 220, 255, .9), rgba(255, 255, 255, 0)); }
+body.hero-lettie.rustig, html:has(body.hero-lettie.rustig) { background: #e8f0fb; }

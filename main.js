@@ -10,7 +10,7 @@ function dailyMission(hard) {
   else if (g && g.cups < g.needCups) { kind = 'games'; title = 'Win een nieuwe beker'; sub = `Nog ${g.needCups - g.cups} ${g.needCups - g.cups === 1 ? 'beker' : 'bekers'} en je gaat een niveau omhoog!`; pose = 'springen'; }
   else { kind = 'games'; title = 'Verbeter je record'; sub = 'Kun jij je eigen record verbreken bij de spelletjes?'; pose = 'springen'; }
   return `<button class="daily" id="daily" data-kind="${kind}" data-arg="${arg}">
-    <img src="img/helden/bonno-${pose}.webp" alt="">
+    <img src="img/helden/${HERO()}-${pose}.webp" alt="">
     <span class="d-txt"><small>⭐ Missie van vandaag</small><b>${esc(title)}</b><span>${esc(sub)}</span></span>
     <span class="d-go">▶</span>
   </button>`;
@@ -43,12 +43,15 @@ function splash(next) {
 
 // Opstarten: Bonno onthoudt wie er speelt. Eén speler: direct naar het begin. Meer spelers: eerst kiezen.
 (function start() {
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  scrollTo(0, 0);
   if (P.list.length && !P.list.some((p) => p.id === P.current)) { P.current = P.list[0].id; savePlayers(); S = load(); }
   const picked = sessionStorage.getItem('tafelheld-gekozen');
   let first = 'home';
   if (!P.list.length) first = 'name';
   else if (P.list.length > 1 && !picked) first = 'who';
   else if (location.hash === '#instellingen') first = 'settings';
+  if (location.hash === '#instellingen') history.replaceState(null, '', location.pathname + location.search);
   splash(() => go(first));
   checkUpdate();
 })();
