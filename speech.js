@@ -47,6 +47,14 @@
 
   const supported = () => !!(root.WebAssembly && root.Worker && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (root.AudioContext || root.webkitAudioContext));
 
+  // Op hosts met een maximale bestandsgrootte staat het model in stukken (zie deploy.sh); dan plakken we ze aan elkaar.
+  async function modelUrl() {
+    let info = null;
+    try { const r = await fetch('vendor/model-nl.parts.json', { cache: 'no-cache' }); if (r.ok) info = await r.json(); } catch { /* geen stukken */ }
+    if (!info || !info.n) return MODEL_URL;
+    const parts = await Promise.all(Array.from({ length: info.n }, (_, i) => fetch(`vendor/model-nl.part${i}`).then((r) => { if (!r.ok) throw new Error('model-stuk ' + i); return r.blob(); })));
+    return URL.createObjectURL(new Blob(parts, { type: 'application/gzip' }));
+  }
   function load() {
     if (!modelP) {
       modelP = (async () => {
@@ -57,7 +65,7 @@
             document.head.appendChild(s);
           });
         }
-        model = await root.Vosk.createModel(MODEL_URL, -1);
+        model = await root.Vosk.createModel(await modelUrl(), -1);
         return model;
       })().catch((e) => { modelP = null; throw e; });
     }
