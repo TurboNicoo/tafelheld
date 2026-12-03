@@ -1186,3 +1186,25 @@ body.rustig .sticker.glim::after, body.rustig .pack-front { animation: none; }
 .slot .sticker, .slot .empty { width: 100%; }
 .sticker.team img { position: absolute; inset: 6%; width: 88%; height: 88%; max-width: none; max-height: none; object-fit: contain; }
 .album-page .muted { color: var(--ink-soft); }
+
+/* =================== Dagdoel =================== */
+.goalcard { position: relative; display: flex; align-items: center; gap: 12px; background: #fff; color: var(--ink); border-radius: 24px; padding: 12px 14px; margin-bottom: 14px; box-shadow: 0 7px 0 rgba(20, 8, 70, .25); }
+.goalcard .ring { width: 76px; height: 76px; flex: none; transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: #ece8f7; stroke-width: 9; }
+.ring-fg { fill: none; stroke: #22b35e; stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset .8s; }
+.goalcard.done .ring-fg { stroke: #ffc61a; }
+.ring-txt { position: absolute; left: 14px; width: 76px; text-align: center; font-size: 26px; line-height: 1; }
+.ring-txt b { font-size: 24px; } .ring-txt small { font-size: 13px; color: var(--ink-soft); }
+.gc-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gc-mid > b { font-size: 18px; } .gc-mid > small { font-size: 13px; color: var(--ink-soft); }
+.week { display: flex; gap: 4px; margin-top: 6px; }
+.wd { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.wd i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 700; color: #fff; background: #ece8f7; }
+.wd.hit i { background: #22b35e; } .wd.some i { background: #ffd27a; } .wd.miss i { background: #f3f0fa; }
+.wd.now i { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--primary); }
+.wd small { font-size: 10px; color: var(--ink-soft); }
+.gc-fire { flex: none; display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.gc-fire .ic { width: 42px; height: 42px; } .gc-fire b { font-size: 22px; color: #f2711c; } .gc-fire small { font-size: 11px; color: var(--ink-soft); }
+.gc-fire.off { filter: grayscale(1); opacity: .5; }
+.goal-badge { position: absolute; right: 18%; top: 10%; font-size: 54px; animation: hop 1.2s ease-in-out infinite; }
+body.rustig .goal-badge { animation: none; }

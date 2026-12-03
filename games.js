@@ -127,7 +127,7 @@ function gameOver(g, { score, moves, bestRun, secs, pairs }) {
     </div>`;
   if (tierWon) { confetti(120); spinInto($('#woncup'), TIER_NAME[tierWon], GAME_EM[g]); }
   currentScreen = 'gameover';
-  if (pendingTrophies.length || pendingLevelUps.length || pendingStickers.length) setTimeout(showNextTrophy, 1400);
+  if (pendingTrophies.length || pendingLevelUps.length || pendingStickers.length || pendingGoal) setTimeout(showNextTrophy, 1400);
 }
 
 function gameHeader(g, extra = '') {

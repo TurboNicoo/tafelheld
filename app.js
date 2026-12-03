@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '3.9';
+const VERSION = '4.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -606,7 +606,7 @@ const SCREENS = {
       <div class="topbar">
         <button class="avatar-chip" data-go="who" aria-label="Wissel van speler"><span class="av">${S.avatar}</span>${esc(S.name)}</button>
         <span class="pill gold">${icon('star', 'pill-ic')}${S.stars}</span>
-        ${S.streak > 1 ? `<span class="pill fire" title="Dagen achter elkaar geoefend">${icon('fire', 'pill-ic')}${S.streak}</span>` : ''}
+
         <span class="spacer"></span>
         <button class="btn ghost" id="install" hidden>📲 Installeren</button>
         <button class="navbtn round" data-go="settings" aria-label="Instellingen">${icon('settings')}</button>
@@ -623,6 +623,7 @@ const SCREENS = {
         ${owl(hour < 12 ? 'happy' : 'point', 'banner-bonno')}
         <div class="speech banner-speech"><b>${greet} ${esc(S.name)}!</b><br>${tipOfDay()}</div>
       </div>
+      ${goalCard()}
       ${levelCard()}
       ${dailyMission(hard)}
       <div class="missions">
@@ -896,6 +897,9 @@ const SCREENS = {
             <label class="switch rustig-switch"><span>🗣️ Taalhulp<small>${heroName()} leest alles langzaam voor, met 🔊 om het nog een keer te horen. Korte zinnen, typen kan altijd naast praten, en het klokje krijgt twee keer zoveel tijd. De plaatjes blijven, want die helpen juist. Fijn bij bijvoorbeeld TOS.</small></span><input type="checkbox" id="taal" ${S.settings.taal ? 'checked' : ''}></label>
           </div>
           <label class="switch">➗ Deeltafels nu al vrijgeven<small style="display:block;font-size:13px" class="muted">Normaal vanaf niveau 4 (groep 5).</small><input type="checkbox" id="deelvrij" ${S.settings.deelVrij ? 'checked' : ''}></label>
+          <div class="field">Dagdoel (sommen per dag)
+            <div class="seg" id="goal">${[10, 15, 20, 30].map((n) => `<button data-v="${n}" class="${dayGoal() === n ? 'on' : ''}">${n}</button>`).join('')}</div>
+          </div>
           <div class="field">Sommen per oefenronde
             <div class="seg" id="len">${[5, 10, 15, 20].map((n) => `<button data-v="${n}" class="${S.settings.length === n ? 'on' : ''}">${n}</button>`).join('')}</div>
           </div>
@@ -942,6 +946,7 @@ const SCREENS = {
     $('#bk-file').onchange = (e) => { const f = e.target.files[0]; if (f) readBackup(f); e.target.value = ''; };
     let eng = engine();
     $('#eng').querySelectorAll('button').forEach((b) => (b.onclick = () => { eng = b.dataset.v; S.settings.engine = eng; S.settings.engineChosen = eng !== 'auto'; save(); $('#eng').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
+    $('#goal').querySelectorAll('button').forEach((b) => (b.onclick = () => { S.settings.dayGoal = +b.dataset.v; save(); $('#goal').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
     $('#len').querySelectorAll('button').forEach((b) => (b.onclick = () => { len = +b.dataset.v; $('#len').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
     $('#save').onclick = () => {
       const v = $('#nm').value.trim(); if (v) S.name = v;

@@ -72,7 +72,7 @@ const STICKERS = [
   ...[1, 2, 3, 4].map((k) => ({ id: 'lv' + k, page: 'glim', em: LEVELS[k].ico, name: `Niveau ${k + 1}`, how: `Kom op niveau ${k + 1}.`, test: () => levelNow() >= k })),
   ...[5, 10, 20, 30].map((n) => ({ id: 'c' + n, page: 'glim', em: n >= 30 ? '💎' : n >= 20 ? '👑' : n >= 10 ? '🏆' : '🥉', name: `${n} bekers`, how: `Win ${n} bekers.`, test: () => trophyCount() >= n })),
 ];
-const STICKER_PAGES = [['team', 'Team Bonno', 'Elke dag dat je 10 sommen oefent, krijg je een sticker.'], ['plek', 'Plekken', 'Ook deze stickers krijg je door elke dag te oefenen.'], ['glim', 'Glimmers', 'Speciale glimstickers voor nieuwe niveaus en veel bekers.']];
+const STICKER_PAGES = [['team', 'Team Bonno', 'Elke dag dat je je dagdoel haalt, krijg je een sticker.'], ['plek', 'Plekken', 'Ook deze stickers krijg je door elke dag te oefenen.'], ['glim', 'Glimmers', 'Speciale glimstickers voor nieuwe niveaus en veel bekers.']];
 const stickerCount = () => STICKERS.filter((s) => S.stickers && S.stickers[s.id]).length;
 const stickerNewToday = () => S.stickerDay === localDay() && S.stickerSeen !== localDay();
 const pendingStickers = [];
@@ -84,7 +84,7 @@ function checkStickers() {
   // dagsticker: 10 sommen geoefend vandaag
   const today = localDay();
   const done = S.days && S.days[today] ? S.days[today].n : 0;
-  if (S.stickerDay !== today && done >= 10) {
+  if (S.stickerDay !== today && done >= dayGoal()) {
     const free = STICKERS.filter((s) => !s.test && !S.stickers[s.id]);
     if (free.length) {
       // eerst de stickers van je eigen held
@@ -134,7 +134,7 @@ showNextTrophy = function () {
 const _goS = go;
 go = function (screen, opts) {
   _goS(screen, opts);
-  if (pendingStickers.length && !pendingTrophies.length && !pendingLevelUps.length && !BUSY.includes(screen)) setTimeout(showNextTrophy, 800);
+  if ((pendingStickers.length || pendingGoal) && !pendingTrophies.length && !pendingLevelUps.length && !BUSY.includes(screen)) setTimeout(showNextTrophy, 800);
 };
 
 SCREENS.album = function () {
@@ -145,7 +145,7 @@ SCREENS.album = function () {
     ${topbar('Mijn stickerboek', 'home', 'book')}
     <div class="album-hero">
       ${owl(n ? 'cheer' : 'happy', 'album-hero-img')}
-      <div class="speech"><b>${n} van de ${STICKERS.length} stickers!</b><br>${S.stickerDay === localDay() ? 'Je sticker van vandaag heb je al. Morgen weer een nieuwe!' : `Oefen vandaag nog <b>${Math.max(0, 10 - today)}</b> ${10 - today === 1 ? 'som' : 'sommen'} voor een nieuwe sticker.`}</div>
+      <div class="speech"><b>${n} van de ${STICKERS.length} stickers!</b><br>${S.stickerDay === localDay() ? 'Je sticker van vandaag heb je al. Morgen weer een nieuwe!' : `Oefen vandaag nog <b>${Math.max(0, dayGoal() - today)}</b> ${dayGoal() - today === 1 ? 'som' : 'sommen'} voor een nieuwe sticker.`}</div>
     </div>
     ${STICKER_PAGES.map(([pg, title, sub]) => `
       <div class="album-page">
@@ -165,4 +165,70 @@ SCREENS.album = function () {
       <button class="btn green" id="mclose">Mooi!</button></div></div>`);
     $('#mclose').onclick = closeModal;
   }));
+};
+
+/* ================= Dagdoel en reeks ================= */
+const dayGoal = () => (S.settings && S.settings.dayGoal) || 15;
+const todayN = () => (S.days && S.days[localDay()] ? S.days[localDay()].n : 0);
+// Reeks = dagen achter elkaar geoefend; telt alleen als vandaag of gisteren geoefend is.
+function streakNow() {
+  const y = new Date(Date.now() - 864e5).toDateString();
+  return S.streakDay === new Date().toDateString() || S.streakDay === y ? S.streak : 0;
+}
+function goalCard() {
+  const n = todayN(); const g = dayGoal(); const done = n >= g;
+  const pct = Math.min(1, n / g); const R = 34; const C = 2 * Math.PI * R;
+  const st = streakNow();
+  // week: maandag t/m zondag van deze week
+  const now = new Date(); const dow = (now.getDay() + 6) % 7;
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now); d.setDate(now.getDate() - dow + i);
+    const dd = S.days && S.days[localDay(d)];
+    const state = dd && dd.n >= g ? 'hit' : dd && dd.n > 0 ? 'some' : i === dow ? 'today' : i > dow ? 'future' : 'miss';
+    return `<span class="wd ${state} ${i === dow ? 'now' : ''}"><i>${state === 'hit' ? '✓' : ''}</i><small>${['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'][i]}</small></span>`;
+  }).join('');
+  return `<div class="goalcard ${done ? 'done' : ''}">
+    <svg class="ring" viewBox="0 0 80 80" aria-hidden="true">
+      <circle cx="40" cy="40" r="${R}" class="ring-bg"/><circle cx="40" cy="40" r="${R}" class="ring-fg" style="stroke-dasharray:${C};stroke-dashoffset:${C * (1 - pct)}"/>
+    </svg>
+    <span class="ring-txt">${done ? '🎯' : `<b>${n}</b><small>/${g}</small>`}</span>
+    <div class="gc-mid">
+      <b>${done ? 'Dagdoel gehaald!' : `Dagdoel: nog ${g - n} ${g - n === 1 ? 'som' : 'sommen'}`}</b>
+      <small>${done ? 'Knap gedaan. Morgen weer!' : 'Haal je dagdoel en krijg een sticker.'}</small>
+      <div class="week">${week}</div>
+    </div>
+    <div class="gc-fire ${st ? '' : 'off'}" title="Dagen achter elkaar geoefend">${icon('fire')}<b>${st}</b><small>${st === 1 ? 'dag' : 'dagen'}</small></div>
+  </div>`;
+}
+
+let pendingGoal = false;
+function checkGoal() {
+  const today = localDay();
+  if (S.goalDay !== today && todayN() >= dayGoal()) { S.goalDay = today; pendingGoal = true; save(); }
+}
+function goalModal() {
+  closeModal();
+  const st = streakNow();
+  const big = [3, 5, 7, 10, 14, 21, 30, 50, 100].includes(st);
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Dagdoel gehaald">
+      <div class="modal-card stack center levelup">
+        <div class="ribbon">Dagdoel gehaald!</div>
+        <div class="lu-stage"><div class="rays"></div>${owl('jump', '')}<span class="goal-badge">🎯</span></div>
+        <h2>${todayN()} sommen vandaag!</h2>
+        <p style="margin:0">${big ? `<b>🔥 ${st} dagen op rij!</b> Wat een doorzetter ben jij!` : st > 1 ? `🔥 Al ${st} dagen op rij geoefend. Kom je morgen weer?` : 'Kom je morgen weer? Dan begint je reeks! 🔥'}</p>
+        <button class="btn big green" id="mclose">Yes! 🎉</button>
+      </div>
+    </div>`);
+  confetti(big ? 260 : 140); tone([523, 659, 784, 1047, 1319], 0.11);
+  $('#mclose').onclick = () => { closeModal(); setTimeout(showNextTrophy, 250); };
+}
+// In de wachtrij: dagdoel vóór de sticker (die erbij hoort)
+const _checkTrophiesG = checkTrophies;
+checkTrophies = function (ctx) { checkGoal(); _checkTrophiesG(ctx); };
+const _showNextTrophyG = showNextTrophy;
+showNextTrophy = function () {
+  if (BUSY.includes(currentScreen) || $('#modal')) return;
+  if (!pendingTrophies.length && !pendingLevelUps.length && pendingGoal) { pendingGoal = false; return goalModal(); }
+  return _showNextTrophyG();
 };

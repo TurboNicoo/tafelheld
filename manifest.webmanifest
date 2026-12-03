@@ -1,7 +1,7 @@
 {
   "name": "Tafelheld – tafels oefenen",
   "short_name": "Tafelheld",
-  "description": "Oefen de tafels van 1 tot 10: rustig, hardop en als proeftoets.",
+  "description": "Oefen de tafels van 1 tot 10 met Bonno en Lettie: rustig, hardop, met spelletjes, bekers en stickers.",
   "lang": "nl",
   "start_url": "./?bron=app",
   "scope": "./",
@@ -37,25 +37,32 @@
   ],
   "screenshots": [
     {
-      "src": "icons/shot-home.png",
+      "src": "icons/shot-home.png?v=2",
       "sizes": "824x1720",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "Kies hoe je wilt oefenen"
+      "label": "Bonno of Lettie helpt je elke dag met je dagdoel"
     },
     {
-      "src": "icons/shot-juf.png",
+      "src": "icons/shot-juf.png?v=2",
       "sizes": "824x1720",
       "type": "image/png",
       "form_factor": "narrow",
       "label": "Juf vraagt: oefenen voor in de klas"
     },
     {
-      "src": "icons/shot-sterren.png",
+      "src": "icons/shot-spelletjes.png?v=2",
       "sizes": "824x1720",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "Zie hoe goed je alle tafels kent"
+      "label": "Spelletjes met de tafels, per niveau meer"
+    },
+    {
+      "src": "icons/shot-prijzenkast.png?v=2",
+      "sizes": "824x1720",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Win bekers voor je eigen 3D-prijzenkast"
     }
   ]
 }
