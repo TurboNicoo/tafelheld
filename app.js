@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '3.3';
+const VERSION = '3.4';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -471,7 +471,12 @@ const SCREENS = {
   // Wie gaat er oefenen? (alleen als er meer spelers zijn, of via de spelerknop)
   who() {
     app.innerHTML = `
-      ${P.current ? topbar('Wie gaat er oefenen?') : '<h1 class="center" style="margin:4vh 0 18px">Wie gaat er oefenen?</h1>'}
+      ${P.current && S.name ? topbar('Wie gaat er oefenen?') : ''}
+      <div class="who-hero">
+        <div class="cab-rays"></div>
+        <img src="img/helden/bonno-zwaaien.webp" alt="Bonno zwaait">
+        <div class="speech"><b>Hoi hoi!</b><br>Wie gaat er vandaag met mij oefenen? Tik op je naam.</div>
+      </div>
       <div class="players">
         ${P.list.map((p) => `<button class="player ${p.id === P.current ? 'last' : ''}" data-id="${p.id}"><span class="av">${p.avatar}</span><b>${esc(p.name)}</b></button>`).join('')}
         <button class="player add" id="addp"><span class="av">${icon('plus')}</span><b>Nieuwe speler</b></button>
@@ -519,12 +524,13 @@ const SCREENS = {
         <div class="speech banner-speech"><b>${greet} ${esc(S.name)}!</b><br>${tipOfDay()}</div>
       </div>
       ${levelCard()}
+      ${dailyMission(hard)}
       <div class="missions">
         ${mission('mi-calm', 'data-go="setup" data-mode="calm"', 'park', 'calm', 'Rustig oefenen', 'Zonder klok, met tips')}
         ${mission('mi-voice', 'data-go="setup" data-mode="voice"', 'straat', 'mic', 'Hardop zeggen', 'Bonno luistert mee')}
-        ${mission('mi-juf', 'data-go="setup" data-mode="juf"', 'klas', 'juf', 'Juf vraagt!', 'Oefen voor in de klas', '', `<span class="board">${rand([[6, 7], [8, 4], [7, 9], [3, 8]].map(([x, y]) => `${x}×${y}`))}</span>`)}
-        ${mission('mi-test', 'data-go="setup" data-mode="test"', 'toren', 'test', 'Proeftoets', 'Papier of mondeling', lastTest ? `Laatste cijfer ${lastTest.grade}` : '')}
-        ${mission('mi-games wide', 'data-go="games"', 'wolkenbasis', 'games', 'Spelletjes', 'Ballonnen · Memory · Raketrace', 'Win bekers!', `<img class="mi-bonno" src="img/helden/bonno-springen.webp" alt="">`)}
+        ${mission('mi-juf', 'data-go="setup" data-mode="juf"', 'klas', 'juf', 'Juf vraagt!', 'Oefen voor in de klas', '', `<img class="mi-peek" src="img/helden/bonno-denken.webp" alt=""><span class="board">${rand([[6, 7], [8, 4], [7, 9], [3, 8]].map(([x, y]) => `${x}×${y}`))}</span>`)}
+        ${mission('mi-test', 'data-go="setup" data-mode="test"', 'toren', 'test', 'Proeftoets', 'Papier of mondeling', lastTest ? `Laatste cijfer ${lastTest.grade}` : '', '<img class="mi-peek" src="img/helden/bonno-wijzen.webp" alt="">')}
+        ${mission('mi-games wide', 'data-go="games"', 'wolkenbasis', 'games', 'Spelletjes', `${GAME_DEFS.filter(unlocked).length} van ${GAME_DEFS.length} spelletjes vrij`, 'Win bekers!', `<img class="mi-bonno" src="img/helden/bonno-springen.webp" alt="">`)}
         ${mission('mi-cabinet', 'data-go="cabinet"', '', 'trophy', 'Prijzenkast', `${trophyCount()} van ${TROPHIES.length} bekers`, '', `<span class="mi-cup" data-cup="goud|⭐|0">${cupSVG('goud', '⭐')}</span>`)}
         ${mission('mi-medals', 'data-go="progress"', '', 'medal', 'Medailles', `${known} van 100 sommen`)}
         ${hard.length ? mission('mi-hard wide', 'id="hard"', '', 'hard', 'Lastige sommen', `${hard.length} ${hard.length === 1 ? 'som' : 'sommen'} om nog even te oefenen`) : ''}
@@ -546,6 +552,7 @@ const SCREENS = {
     $('#installbtn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null; if (r.outcome === 'accepted') card.hidden = true; };
     $('#install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#install').hidden = true; };
     fillCupImages(app);
+    const dm = $('#daily'); if (dm) dm.onclick = () => dailyGo(dm.dataset.kind, dm.dataset.arg, hard);
     const h = $('#hard');
     if (h) h.onclick = () => startSession({ mode: 'calm', tables: [], pool: hard, n: Math.min(Math.max(hard.length, 5), S.settings.length) });
   },
