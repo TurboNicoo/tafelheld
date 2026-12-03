@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '1.6';
+const VERSION = '2.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,22 +9,108 @@ const COLORS = ['#ff5d73', '#ff8a3d', '#f5b400', '#3cb94a', '#17b3a6', '#2f95f0'
 const color = (t) => COLORS[(t - 1) % 10];
 const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
+/* ---------------- Uil (mascotte) ---------------- */
+// mood: 'happy' (kijkt), 'cheer' (juicht), 'think' (denkt mee na een foutje)
+function owl(mood = 'happy', cls = '') {
+  const eyes = mood === 'cheer'
+    ? '<path d="M27 49 Q37 39 47 49" /><path d="M53 49 Q63 39 73 49" />'
+    : `<circle cx="37" cy="48" r="13" fill="#fff"/><circle cx="63" cy="48" r="13" fill="#fff"/>
+       <g class="pupils"><circle cx="${mood === 'think' ? 40 : 37}" cy="${mood === 'think' ? 44 : 49}" r="6.5" fill="#2b2250"/><circle cx="${mood === 'think' ? 66 : 63}" cy="${mood === 'think' ? 44 : 49}" r="6.5" fill="#2b2250"/>
+       <circle cx="${mood === 'think' ? 42 : 39}" cy="${mood === 'think' ? 42 : 47}" r="2.2" fill="#fff"/><circle cx="${mood === 'think' ? 68 : 65}" cy="${mood === 'think' ? 42 : 47}" r="2.2" fill="#fff"/></g>`;
+  const wingL = mood === 'cheer' ? 'rotate(-35 22 70)' : 'rotate(0 22 70)';
+  const wingR = mood === 'cheer' ? 'rotate(35 78 70)' : 'rotate(0 78 70)';
+  return `<svg class="owl owl-${mood} ${cls}" viewBox="0 0 100 112" aria-hidden="true">
+    <polygon points="24,34 30,12 42,30" fill="#e88a14"/><polygon points="76,34 70,12 58,30" fill="#e88a14"/>
+    <g class="wing" transform="${wingL}"><ellipse cx="18" cy="72" rx="10" ry="18" fill="#e88a14"/></g>
+    <g class="wing" transform="${wingR}"><ellipse cx="82" cy="72" rx="10" ry="18" fill="#e88a14"/></g>
+    <ellipse cx="50" cy="64" rx="34" ry="42" fill="#ffaa28"/>
+    <ellipse cx="50" cy="80" rx="21" ry="24" fill="#ffe2a0"/>
+    <path d="M42 76 q3 4 6 0 M52 76 q3 4 6 0 M47 86 q3 4 6 0" stroke="#e8a03c" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <g class="eyes" stroke="#2b2250" stroke-width="4.5" fill="none" stroke-linecap="round">${eyes}</g>
+    <polygon points="45,58 55,58 50,66" fill="#ff7a3c"/>
+    <ellipse cx="41" cy="106" rx="7" ry="4" fill="#ff7a3c"/><ellipse cx="59" cy="106" rx="7" ry="4" fill="#ff7a3c"/>
+    <polygon points="50,6 78,17 50,28 22,17" fill="#2b2250"/><rect x="38" y="20" width="24" height="9" rx="2" fill="#2b2250"/>
+    <path d="M50 17 L74 21 L74 31" stroke="#ffc53d" stroke-width="2.5" fill="none"/><circle cx="74" cy="32" r="3" fill="#ffc53d"/>
+  </svg>`;
+}
+const TIPS = [
+  'Keer 10 is makkelijk: zet er een 0 achter. 7 × 10 = 70!',
+  'Keer 5 is de helft van keer 10. 6 × 10 = 60, dus 6 × 5 = 30.',
+  'Keer 9? Doe keer 10 en haal er één keer af. 9 × 4 = 40 − 4 = 36.',
+  'Keer 2 is dubbel. 8 × 2 = 8 + 8 = 16.',
+  'Keer 4 is twee keer verdubbelen. 6 → 12 → 24.',
+  '3 × 7 is hetzelfde als 7 × 3. Omdraaien mag altijd!',
+  'Even niet weten? Zeg rustig: "Mag ik even nadenken?"',
+  'Fouten maken is goed: zo leert je brein het beste.',
+  'Bij de tafel van 9 is de som van de cijfers altijd 9: 36 → 3 + 6 = 9.',
+  'Keer 8 is drie keer verdubbelen: 3 → 6 → 12 → 24.',
+];
+const tipOfDay = () => TIPS[Math.floor(Date.now() / 864e5) % TIPS.length];
+// Medaille per tafel: brons ≥30%, zilver ≥70%, goud 100%
+function medal(t, m) {
+  const tier = m >= 100 ? ['#ffd54a', '#e0a800', 'Goud'] : m >= 70 ? ['#e3e8ef', '#9aa7b8', 'Zilver'] : m >= 30 ? ['#f0a868', '#b86a2c', 'Brons'] : ['#f1eefb', '#cfc6ee', ''];
+  return `<svg class="medal" viewBox="0 0 60 72" aria-label="${tier[2] ? tier[2] + 'en medaille' : 'Nog geen medaille'}">
+    <polygon points="14,0 28,0 34,26 20,26" fill="${color(t)}"/><polygon points="46,0 32,0 26,26 40,26" fill="${color(t)}" opacity=".75"/>
+    <circle cx="30" cy="44" r="24" fill="${tier[0]}" stroke="${tier[1]}" stroke-width="4"/>
+    <circle cx="30" cy="44" r="17" fill="none" stroke="${tier[1]}" stroke-width="1.5" stroke-dasharray="3 3" opacity=".7"/>
+    <text x="30" y="52" text-anchor="middle" font-size="22" font-weight="700" fill="${tier[2] ? '#2b2250' : '#b3abd0'}" font-family="Fredoka, ui-rounded, sans-serif">${t}</text>
+  </svg>`;
+}
+
 /* ---------------- opslag ---------------- */
-const KEY = 'tafelheld-v1';
+const KEY = 'tafelheld-v1'; // oude opslag (één speler), wordt eenmalig omgezet
+const PKEY = 'tafelheld-spelers';
+const AVATARS = ['🦊', '🐼', '🐯', '🦄', '🐸', '🐶', '🐱', '🐵', '🐰', '🐨', '🐙', '🦖'];
 const DEFAULTS = {
-  name: '', stars: 0, stats: {}, tables: [2, 3, 4, 5], history: [], streak: 0, streakDay: null,
+  name: '', avatar: '🦊', trophies: {}, games: {}, stars: 0, stats: {}, tables: [2, 3, 4, 5], history: [], streak: 0, streakDay: null,
   settings: { speak: true, sound: true, length: 10, testLength: 20, engine: 'auto', engineChosen: false }, jufLevel: 1,
 };
+/* Spelers: elk kind een eigen profiel (naam, dier, sterren, bekers). De app onthoudt wie er speelt. */
+let P = loadPlayers();
+function loadPlayers() {
+  try { const p = JSON.parse(localStorage.getItem(PKEY)); if (p && Array.isArray(p.list)) return p; } catch { /* opnieuw */ }
+  const p = { current: null, list: [] };
+  try {
+    const old = JSON.parse(localStorage.getItem(KEY));
+    if (old && old.name) {
+      const id = 'p' + Date.now().toString(36);
+      p.list.push({ id, name: old.name, avatar: old.avatar || '🦊' });
+      p.current = id;
+      localStorage.setItem('tafelheld-p-' + id, JSON.stringify(old));
+    }
+  } catch { /* geen oude gegevens */ }
+  try { localStorage.setItem(PKEY, JSON.stringify(p)); } catch { /* */ }
+  return p;
+}
+function savePlayers() { try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch { /* */ } }
+function switchPlayer(id) { P.current = id; savePlayers(); S = load(); }
+function newPlayer(name, avatar) {
+  const id = 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e4);
+  P.list.push({ id, name, avatar }); P.current = id; savePlayers();
+  S = structuredClone(DEFAULTS); S.name = name; S.avatar = avatar; save();
+}
+function removePlayer(id) {
+  P.list = P.list.filter((x) => x.id !== id);
+  try { localStorage.removeItem('tafelheld-p-' + id); } catch { /* */ }
+  P.current = P.list[0] ? P.list[0].id : null; savePlayers(); S = load();
+}
+// Vraag de browser de gegevens nooit automatisch op te ruimen.
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 let S = load();
 function load() {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY)) || {};
+    const raw = (P.current && JSON.parse(localStorage.getItem('tafelheld-p-' + P.current))) || {};
     const s = Object.assign(structuredClone(DEFAULTS), raw);
     s.settings = Object.assign({}, DEFAULTS.settings, raw.settings || {});
     return s;
   } catch { return structuredClone(DEFAULTS); }
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* opslag vol of geblokkeerd */ } }
+function save() {
+  if (!P.current) return;
+  try { localStorage.setItem('tafelheld-p-' + P.current, JSON.stringify(S)); } catch { /* opslag vol of geblokkeerd */ }
+  const me = P.list.find((x) => x.id === P.current);
+  if (me && (me.name !== S.name || me.avatar !== S.avatar)) { me.name = S.name; me.avatar = S.avatar; savePlayers(); }
+}
 
 function record(a, t, ok) {
   const k = a + 'x' + t;
@@ -325,19 +411,41 @@ const MODES = {
 };
 
 const SCREENS = {
-  name() {
+  // Nieuwe speler aanmaken
+  name({ extra } = {}) {
+    let av = AVATARS[Math.floor(Math.random() * AVATARS.length)];
+    const draw = () => {
+      app.innerHTML = `
+        ${extra ? topbar('➕ Nieuwe speler', 'who') : ''}
+        <div class="card stack center" style="max-width:560px;margin:${extra ? '0' : '6vh'} auto 0">
+          ${owl('cheer', 'owl-xl')}
+          <h1>${extra ? 'Wie is de nieuwe speler?' : 'Welkom bij Tafelheld!'}</h1>
+          <p class="muted" style="font-size:19px;margin:0">Ik ben Uil. Samen worden we kampioen in de tafels. Hoe heet jij?</p>
+          <label class="field"><input type="text" id="nm" maxlength="20" autocomplete="off" placeholder="Jouw naam"></label>
+          <p style="margin:0;font-weight:600">Kies jouw dier:</p>
+          <div class="avatars">${AVATARS.map((x) => `<button class="avbtn ${x === av ? 'on' : ''}" data-av="${x}" aria-label="${x}">${x}</button>`).join('')}</div>
+          <button class="btn big" id="ok">Let's go! 🚀</button>
+        </div>`;
+      const inp = $('#nm');
+      app.querySelectorAll('.avbtn').forEach((b) => (b.onclick = () => { const v = inp.value; av = b.dataset.av; draw(); $('#nm').value = v; }));
+      const done = () => { const v = $('#nm').value.trim(); if (!v) { $('#nm').focus(); return; } newPlayer(v, av); sessionStorage.setItem('tafelheld-gekozen', '1'); go('home'); };
+      $('#ok').onclick = done;
+      $('#nm').onkeydown = (e) => { if (e.key === 'Enter') done(); };
+    };
+    draw();
+    $('#nm').focus();
+  },
+
+  // Wie gaat er oefenen? (alleen als er meer spelers zijn, of via de spelerknop)
+  who() {
     app.innerHTML = `
-      <div class="card stack center" style="max-width:520px;margin:8vh auto 0">
-        <div class="mascot" style="margin:0 auto"><img src="icons/icon-192.png" alt=""></div>
-        <h1>Welkom bij Tafelheld!</h1>
-        <p class="muted" style="font-size:19px">Ik ben Uil. Samen worden we kampioen in de tafels. Hoe heet jij?</p>
-        <label class="field"><input type="text" id="nm" maxlength="20" autocomplete="off" placeholder="Jouw naam" value="${esc(S.name)}"></label>
-        <button class="btn big" id="ok">Let's go! 🚀</button>
+      ${P.current ? topbar('👋 Wie gaat er oefenen?') : '<h1 class="center" style="margin:4vh 0 18px">👋 Wie gaat er oefenen?</h1>'}
+      <div class="players">
+        ${P.list.map((p) => `<button class="player ${p.id === P.current ? 'last' : ''}" data-id="${p.id}"><span class="av">${p.avatar}</span><b>${esc(p.name)}</b></button>`).join('')}
+        <button class="player add" id="addp"><span class="av">➕</span><b>Nieuwe speler</b></button>
       </div>`;
-    const inp = $('#nm'); inp.focus();
-    const done = () => { const v = inp.value.trim(); if (!v) { inp.focus(); return; } S.name = v; save(); go('home'); };
-    $('#ok').onclick = done;
-    inp.onkeydown = (e) => { if (e.key === 'Enter') done(); };
+    app.querySelectorAll('.player[data-id]').forEach((b) => (b.onclick = () => { switchPlayer(b.dataset.id); sessionStorage.setItem('tafelheld-gekozen', '1'); go('home'); }));
+    $('#addp').onclick = () => go('name', { extra: true });
   },
 
   home() {
@@ -345,9 +453,14 @@ const SCREENS = {
     const hard = hardFacts();
     const hour = new Date().getHours();
     const greet = hour < 12 ? 'Goedemorgen' : hour < 18 ? 'Hoi' : 'Goedenavond';
+    const lastTest = S.history[S.history.length - 1];
+    let known = 0; for (let x = 1; x <= 10; x++) for (let y = 1; y <= 10; y++) if (factState(x, y) === 'good') known++;
+    const modeCard = (cls, attrs, ico, title, sub, chip = '') => `<button class="mode ${cls}" ${attrs}>
+      <span class="ico">${ico}</span><span class="mtxt"><b>${title}</b><span>${sub}</span>${chip ? `<em>${chip}</em>` : ''}</span><span class="arrow">›</span></button>`;
     app.innerHTML = `
       <div class="topbar">
-        <span class="pill">⭐ ${S.stars}</span>
+        <button class="avatar-chip" data-go="who" aria-label="Wissel van speler"><span class="av">${S.avatar}</span>${esc(S.name)}</button>
+        <span class="pill gold">⭐ ${S.stars}</span>
         ${S.streak > 1 ? `<span class="pill" title="Dagen achter elkaar geoefend">🔥 ${S.streak} dagen</span>` : ''}
         <span class="spacer"></span>
         <button class="btn ghost" id="install" hidden>📲 Installeren</button>
@@ -360,16 +473,21 @@ const SCREENS = {
         <button class="icon-btn" id="installx" aria-label="Niet meer tonen">✕</button>
       </div>
       <div class="hero">
-        <div class="mascot"><img src="icons/icon-192.png" alt="Uil"></div>
-        <div><h1>${greet} ${esc(S.name)}!</h1><p class="muted" style="margin:.3em 0 0;font-size:19px">Wat gaan we vandaag doen?</p></div>
+        ${owl('happy', 'owl-hero')}
+        <div class="hero-txt">
+          <h1>${greet} ${esc(S.name)}!</h1>
+          <div class="speech"><b>💡 Tip van Uil</b><br>${tipOfDay()}</div>
+        </div>
       </div>
       <div class="modes">
-        <button class="mode m-calm" data-go="setup" data-mode="calm"><span class="emoji">🧘</span><b>Rustig oefenen</b><span>In je eigen tempo. Geen klok, wel tips.</span></button>
-        <button class="mode m-voice" data-go="setup" data-mode="voice"><span class="emoji">🎤</span><b>Hardop zeggen</b><span>Zeg het antwoord, ik luister of het klopt.</span></button>
-        <button class="mode m-juf" data-go="setup" data-mode="juf"><span class="emoji">🙋</span><b>Juf vraagt!</b><span>Oefen voor als de juf jou iets vraagt en de klas kijkt.</span></button>
-        <button class="mode m-test" data-go="setup" data-mode="test"><span class="emoji">📝</span><b>Proeftoets</b><span>Op papier of mondeling, met een cijfer.</span></button>
-        ${hard.length ? `<button class="mode m-hard" id="hard"><span class="emoji">💪</span><b>Lastige sommen</b><span>${hard.length} ${hard.length === 1 ? 'som' : 'sommen'} die nog wat oefening nodig ${hard.length === 1 ? 'heeft' : 'hebben'}.</span></button>` : ''}
-        <button class="mode m-stars" data-go="progress"><span class="emoji">🏆</span><b>Mijn sterren</b><span>Kijk hoe goed je alle tafels al kent.</span></button>
+        ${modeCard('m-calm', 'data-go="setup" data-mode="calm"', '🧘', 'Rustig oefenen', 'In je eigen tempo. Geen klok, wel tips.')}
+        ${modeCard('m-voice', 'data-go="setup" data-mode="voice"', '🎤', 'Hardop zeggen', 'Zeg het antwoord, Uil luistert mee.')}
+        ${modeCard('m-juf', 'data-go="setup" data-mode="juf"', '🙋', 'Juf vraagt!', 'Oefen voor als de juf jou iets vraagt en de klas kijkt.')}
+        ${modeCard('m-test', 'data-go="setup" data-mode="test"', '📝', 'Proeftoets', 'Op papier of mondeling, met een cijfer.', lastTest ? `Laatste cijfer: ${lastTest.grade}` : '')}
+        ${hard.length ? modeCard('m-hard', 'id="hard"', '💪', 'Lastige sommen', `${hard.length} ${hard.length === 1 ? 'som' : 'sommen'} om nog even te oefenen.`) : ''}
+        ${modeCard('m-games', 'data-go="games"', '🎮', 'Spelletjes', 'Ballonnen, memory en de raketrace.', 'Win bekers!')}
+        ${modeCard('m-cabinet', 'data-go="cabinet"', '🏆', 'Mijn prijzenkast', 'Al je bekers in een echte vitrinekast.', `${trophyCount()} van ${TROPHIES.length} bekers`)}
+        ${modeCard('m-stars', 'data-go="progress"', '🏅', 'Mijn medailles', 'Kijk hoe goed je alle tafels al kent.', `${known} van 100 sommen kun je al!`)}
       </div>
       <p class="center muted" style="font-size:13px;margin-top:24px">Tafelheld versie ${VERSION}${window.BUILD ? ' · ' + window.BUILD : ''}</p>`;
     if (installEvt) $('#install').hidden = false;
@@ -535,7 +653,8 @@ const SCREENS = {
     if (r.mode === 'juf' && pct >= 0.9 && r.level < 3) extra = `<div class="notice">🎉 Dat ging super! Probeer de volgende keer <b>${r.level === 1 ? '⏱️ Met klokje' : '⚡ Snel als de juf'}</b>.</div>`;
     app.innerHTML = `
       <div class="card stack center" style="max-width:640px;margin:4vh auto 0">
-        <div class="big-stars">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
+        ${owl(pct >= 0.5 ? 'cheer' : 'happy', 'owl-lg')}
+        <div class="big-stars">${[0, 1, 2].map((k) => `<span class="${k < stars ? 'won' : 'lost'}" style="animation-delay:${0.3 + k * 0.35}s">★</span>`).join('')}</div>
         <h1>${r.score} van de ${r.total} goed</h1>
         ${r.grade ? `<p style="font-size:24px;margin:0">Je cijfer: <b>${r.grade}</b></p>` : ''}
         <p style="font-size:20px">${msg}</p>
@@ -561,13 +680,13 @@ const SCREENS = {
     }
     const hist = S.history.slice(-8).reverse();
     app.innerHTML = `
-      ${topbar('🏆 Mijn sterren')}
+      ${topbar('🏆 Mijn medailles')}
       <div class="stack">
         <div class="tprog">
           ${Array.from({ length: 10 }, (_, i) => i + 1).map((t) => {
             const m = mastery(t);
-            return `<div class="card"><div class="ring" style="background:conic-gradient(${color(t)} ${m * 3.6}deg,#eee 0)"><b>${t}</b></div>
-              <div><b>Tafel van ${t}</b><div class="muted">${m}% ${m === 100 ? '⭐' : ''}</div></div></div>`;
+            return `<div class="card tcard">${medal(t, m)}
+              <div style="flex:1"><b>Tafel van ${t}</b><div class="minibar"><div style="width:${m}%;background:${color(t)}"></div></div><div class="muted" style="font-size:14px">${m === 100 ? 'Goud! 🏅' : m >= 70 ? 'Zilver, bijna goud!' : m >= 30 ? 'Brons, ga zo door!' : 'Nog te verdienen'}</div></div></div>`;
           }).join('')}
         </div>
         <div class="card stack">
@@ -589,6 +708,7 @@ const SCREENS = {
       <div class="stack" style="max-width:640px;margin:0 auto">
         <div class="card stack">
           <label class="field">Naam<input type="text" id="nm" maxlength="20" value="${esc(S.name)}"></label>
+          <div class="field">Jouw dier<div class="avatars" id="avs">${AVATARS.map((x) => `<button class="avbtn ${x === S.avatar ? 'on' : ''}" data-av="${x}" aria-label="${x}">${x}</button>`).join('')}</div></div>
           <label class="switch">🔊 Uil leest de som voor<input type="checkbox" id="speak" ${S.settings.speak ? 'checked' : ''}></label>
           <label class="switch">🎵 Geluidjes<input type="checkbox" id="sound" ${S.settings.sound ? 'checked' : ''}></label>
           <div class="field">Sommen per oefenronde
@@ -617,10 +737,12 @@ const SCREENS = {
         </div>
         <div class="card stack">
           <h3>Opnieuw beginnen</h3>
-          <button class="btn red" id="reset">Alle sterren en voortgang wissen</button>
+          <button class="btn red" id="reset">Alle sterren en voortgang van ${esc(S.name)} wissen</button>
+          ${P.list.length > 1 ? `<button class="btn ghost" id="delp">Speler ${esc(S.name)} verwijderen</button>` : ''}
         </div>
       </div>`;
     let len = S.settings.length;
+    $('#avs').querySelectorAll('.avbtn').forEach((b) => (b.onclick = () => { S.avatar = b.dataset.av; save(); $('#avs').querySelectorAll('.avbtn').forEach((x) => x.classList.toggle('on', x === b)); }));
     let eng = engine();
     $('#eng').querySelectorAll('button').forEach((b) => (b.onclick = () => { eng = b.dataset.v; S.settings.engine = eng; S.settings.engineChosen = eng !== 'auto'; save(); $('#eng').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
     $('#len').querySelectorAll('button').forEach((b) => (b.onclick = () => { len = +b.dataset.v; $('#len').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
@@ -658,10 +780,15 @@ const SCREENS = {
         onError: (e) => { out.textContent = SPEECH_ERR[e] || 'Fout: ' + e; showDiag('fout: ' + e); report('error:' + e); if (OFF) OFF.release(); },
       });
     };
+    const dp = $('#delp');
+    if (dp) dp.onclick = () => {
+      if (dp.dataset.sure !== '1') { dp.dataset.sure = '1'; dp.textContent = 'Weet je het zeker? Klik nog een keer.'; return; }
+      removePlayer(P.current); go(P.list.length > 1 ? 'who' : 'home');
+    };
     $('#reset').onclick = (e) => {
       const b = e.currentTarget;
       if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Weet je het zeker? Klik nog een keer.'; return; }
-      const name = S.name; S = structuredClone(DEFAULTS); S.name = name; save(); go('home');
+      const name = S.name; const av = S.avatar; S = structuredClone(DEFAULTS); S.name = name; S.avatar = av; save(); go('home');
     };
   },
 };
@@ -686,6 +813,10 @@ function newQuestion() {
 }
 const cur = () => sess.deck[sess.i];
 const isExam = () => sess.mode === 'oral';
+
+const IDLE = ['Jij kan dit!', 'Rustig nadenken…', 'Wat is het antwoord?', 'Zet hem op!', 'Ik ben benieuwd!'];
+// Aantal goede antwoorden op rij (eerste poging) aan het eind van de reeks.
+function combo() { let n = 0; for (let k = sess.results.length - 1; k >= 0 && sess.results[k].ok; k--) n++; return n; }
 
 function renderPlay() {
   const [a, t] = cur();
@@ -714,13 +845,19 @@ function renderPlay() {
   app.innerHTML = `
     <div class="topbar">
       <button class="icon-btn" data-go="home" aria-label="Stoppen">✖️</button>
-      <div class="progress" role="progressbar" aria-valuenow="${sess.i}" aria-valuemax="${sess.deck.length}"><div style="width:${pct}%"></div></div>
+      <div class="path" role="progressbar" aria-valuenow="${sess.i}" aria-valuemax="${sess.deck.length}" aria-label="Som ${sess.i + 1} van ${sess.deck.length}">
+        ${sess.deck.map((_, k) => { const r = sess.results[k]; return `<i class="${k < sess.results.length ? (r.ok ? 'ok' : 'no') : k === sess.i ? 'now' : ''}"></i>`; }).join('')}
+      </div>
       <span class="pill">${sess.i + 1}/${sess.deck.length}</span>
     </div>
     <h3 class="muted" style="margin:-4px 0 10px">${title}</h3>
     <div class="stack">
       ${stage}
-      <div class="feedback ${sess.status === 'good' ? 'good' : sess.status === 'bad' || sess.status === 'reveal' ? 'bad' : ''}" id="fb">${sess.msg}</div>
+      <div class="owlrow">
+        ${owl(sess.status === 'good' ? 'cheer' : sess.status === 'bad' || sess.status === 'reveal' ? 'think' : 'happy', 'owl-sm')}
+        <div class="feedback bubble-fb ${sess.status === 'good' ? 'good' : sess.status === 'bad' || sess.status === 'reveal' ? 'bad' : ''}" id="fb">${sess.msg || IDLE[sess.i % IDLE.length]}</div>
+        ${combo() >= 3 && sess.status === 'good' ? `<span class="combo">🔥 ${combo()} op rij!</span>` : ''}
+      </div>
       ${sess.micHelp ? micHelpHtml() : ''}
       ${sess.showHint ? `<div class="hint">💡 ${hint(a, t)}</div>` : ''}
       ${done ? `<div class="center"><button class="btn big green" id="next">${sess.i + 1 < sess.deck.length ? 'Volgende ➡️' : 'Klaar! 🎉'}</button></div>` : ''}
@@ -905,6 +1042,9 @@ function endSession() {
     finishTest({ kind: 'mondeling', score, total: s.deck.length, wrong, secs: Math.round((Date.now() - s.started) / 1000), tables: s.tables, again });
     return;
   }
+  let run = 0; let bestRun = 0;
+  for (const r of s.results) { run = r.ok ? run + 1 : 0; bestRun = Math.max(bestRun, run); }
+  checkTrophies({ event: 'session', mode: s.mode, level: s.level, score, total: s.deck.length, bestRun });
   go('result', { score, total: s.deck.length, wrong, mode: s.mode, level: s.level, again });
 }
 
@@ -915,6 +1055,7 @@ function finishTest({ kind, score, total, wrong, secs, tables, stampOn, again })
   S.stars += score >= total ? 10 : score >= total * 0.8 ? 5 : 2;
   S.history.push({ date: Date.now(), kind, score, total, grade, secs, tables });
   if (S.history.length > 50) S.history.shift();
+  checkTrophies({ event: 'test', kind, score, total, g });
   save();
   const againFn = again || (() => go('sheet', { tables, n: total }));
   if (stampOn) {
@@ -972,5 +1113,4 @@ go = function (screen, opts) { _go(screen, opts); if (updateReady && !BUSY.inclu
 
 /* ---------------- start ---------------- */
 if (synth) synth.onvoiceschanged = () => {};
-go(!S.name ? 'name' : location.hash === '#instellingen' ? 'settings' : 'home');
-checkUpdate();
+// Starten gebeurt in main.js (na trophies.js en games.js).
