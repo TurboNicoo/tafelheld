@@ -55,6 +55,8 @@
       <circle cx="32" cy="29" r="5.5" fill="url(#ig-blue)" stroke="#2b2250" stroke-width="2"/><path d="M22 36 L14 50 L22 47Z M42 36 L50 50 L42 47Z" fill="url(#ig-red)"/><path d="M26 46 Q32 64 38 46Z" fill="url(#ig-orange)"/></g>`,
     plus: `<circle cx="32" cy="32" r="24" fill="url(#ig-green)"/><path d="M32 20 V44 M20 32 H44" stroke="#fff" stroke-width="7" stroke-linecap="round"/>${shine(20, 14, 16, 6, 3)}`,
     lock: `<path d="M22 28 V20 a10 10 0 0 1 20 0 V28" stroke="url(#ig-grey)" stroke-width="6" fill="none"/><rect x="14" y="27" width="36" height="28" rx="7" fill="url(#ig-gold)"/><circle cx="32" cy="39" r="4" fill="#7a4a00"/><rect x="30.5" y="40" width="3" height="8" rx="1.5" fill="#7a4a00"/>`,
+    clock: `<circle cx="32" cy="35" r="23" fill="url(#ig-red)"/><circle cx="32" cy="35" r="17" fill="url(#ig-paper)"/><rect x="27" y="5" width="10" height="7" rx="2" fill="url(#ig-grey)"/>
+      <path d="M32 35 V24 M32 35 L40 40" stroke="#2b2250" stroke-width="3.5" stroke-linecap="round"/><circle cx="32" cy="35" r="2.5" fill="#2b2250"/>${shine(20, 22, 4, 10, 2)}`,
     sparkle: `<path d="M32 4 C34 24 40 30 60 32 C40 34 34 40 32 60 C30 40 24 34 4 32 C24 30 30 24 32 4Z" fill="url(#ig-gold)"/>`,
   };
   window.icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 64 64" aria-hidden="true"><g filter="url(#ig-sh)">${I[name] || ''}</g></svg>`;

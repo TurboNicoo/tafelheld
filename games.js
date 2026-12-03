@@ -9,7 +9,8 @@ const GAME_TIERS = {
 };
 const TIER_NAME = ['', 'brons', 'zilver', 'goud'];
 const gameTables = () => (S.tables && S.tables.length ? S.tables : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-const nextQ = (prev) => { let q; let n = 0; do { q = makeDeck(gameTables(), 1)[0]; } while (prev && q[0] === prev[0] && q[1] === prev[1] && ++n < 5); return q; };
+let qShown = performance.now();
+const nextQ = (prev) => { qShown = performance.now(); let q; let n = 0; do { q = makeDeck(gameTables(), 1)[0]; } while (prev && q[0] === prev[0] && q[1] === prev[1] && ++n < 5); return q; };
 // Geloofwaardige foute antwoorden: buren uit dezelfde tafel en net ernaast.
 function wrongs(a, t, n) {
   const ans = a * t; const set = new Set();
@@ -23,7 +24,8 @@ SCREENS.games = function () {
   const sel = new Set(gameTables());
   const card = (g, ico, cls, desc) => {
     const best = (S.games[g] && S.games[g].best);
-    return `<div class="gcard ${cls}">
+    const bg = { balloon: 'park', memory: 'toren', rocket: 'wolkenbasis' }[g];
+    return `<div class="gcard ${cls}"><span class="g-bg" style="background-image:url(img/plek/${bg}.webp)"></span>
       <div class="gtop"><span class="gico">${icon(ico)}</span><div><b>${GAME_NAMES[g]}</b><div class="gdesc">${desc}</div></div></div>
       <div class="gcups">${['brons', 'zilver', 'goud'].map((tier) => `<span class="mini-cup ${S.trophies[g + '-' + tier] ? '' : 'off'}" data-cup="${tier}|${{ balloon: '🎈', memory: '🃏', rocket: '🚀' }[g]}|${S.trophies[g + '-' + tier] ? 0 : 1}">${cupSVG(tier, '', !S.trophies[g + '-' + tier])}</span>`).join('')}
         <span class="gbest">${best != null ? (g === 'memory' ? `Beste: ${best} beurten` : `Record: ${best}`) : 'Nog niet gespeeld'}</span></div>
@@ -136,7 +138,7 @@ SCREENS.balloon = function () {
       if (over || b.classList.contains('pop')) return;
       if (+b.dataset.v === q[0] * q[1]) {
         b.classList.add('pop'); sGood(); score++; run++; bestRun = Math.max(bestRun, run);
-        if (!missed) record(q[0], q[1], true);
+        if (!missed) record(q[0], q[1], true, performance.now() - qShown);
         $('#gscore').textContent = '🎈 ' + score;
         q = nextQ(q); missed = false; sinceRight = 2; showQ();
         setTimeout(() => b.remove(), 300);
@@ -167,7 +169,7 @@ SCREENS.memory = function () {
     <p class="center muted" style="margin:-6px 0 12px">Zoek de som en het antwoord die bij elkaar horen.</p>
     <div class="memory" id="mem">${cards.map((c, i) => `
       <button class="mcard" data-i="${i}" aria-label="Kaartje ${i + 1}">
-        <span class="mface back">${owl('happy', 'owl-card')}</span>
+        <span class="mface back">${icon('star', 'owl-card')}</span>
         <span class="mface front ${c.sum ? 'sum' : 'ans'}" style="--tc:${color(c.t)}">${c.label}</span>
       </button>`).join('')}</div>`;
   app.querySelectorAll('.mcard').forEach((el) => (el.onclick = () => {
@@ -222,7 +224,7 @@ SCREENS.rocket = function () {
     const ans = q[0] * q[1];
     if (+b.dataset.v === ans) {
       sGood(); score++; run++; bestRun = Math.max(bestRun, run);
-      if (!missed) record(q[0], q[1], true);
+      if (!missed) record(q[0], q[1], true, performance.now() - qShown);
       $('#gscore').textContent = '🚀 ' + score; $('#alt').textContent = 'Hoogte: ' + score;
       const sp = $('#space'); sp.style.setProperty('--h', Math.min(1, score / 22)); sp.classList.remove('boost'); void sp.offsetWidth; sp.classList.add('boost');
       const s = SIGHTS.find((x) => x[0] === score);

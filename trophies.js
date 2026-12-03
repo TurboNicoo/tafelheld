@@ -21,7 +21,7 @@ const TROPHIES = [
   { id: 'ster500', name: '500 sterren', how: 'Verzamel 500 sterren.', tier: 'zilver', em: '🌟', test: () => S.stars >= 500 },
   { id: 'toets10', name: 'Een dikke tien', how: 'Maak een proeftoets van 10 of meer sommen helemaal goed.', tier: 'goud', em: '📝', test: (c) => c.event === 'test' && c.total >= 10 && c.score === c.total },
   { id: 'mondeling', name: 'Praatkampioen', how: 'Haal een 8 of hoger op een mondelinge toets.', tier: 'goud', em: '🎤', test: (c) => c.event === 'test' && c.kind === 'mondeling' && c.g >= 8 },
-  { id: 'juf3', name: 'Klasse-held', how: '"Juf vraagt!" op ⚡ Snel met 9 of meer goed.', tier: 'goud', em: '⚡', test: (c) => c.event === 'session' && c.mode === 'juf' && c.level === 3 && c.score >= 9 },
+  { id: 'juf3', name: 'Klasse-held', how: '"Juf vraagt!" met je klokje en 9 of meer goed, vanaf niveau 3.', tier: 'goud', em: '⚡', test: (c) => c.event === 'session' && c.mode === 'juf' && c.level > 1 && levelNow() >= 2 && c.score >= 9 },
   { id: 'dag7', name: 'Weekkampioen', how: 'Oefen 7 dagen achter elkaar.', tier: 'goud', em: '🗓️', test: () => S.streak >= 7 },
   { id: 'goud1', name: 'Gouden tafel', how: 'Haal goud op een tafel: alle 10 sommen groen.', tier: 'goud', em: '🏅', test: () => goldCount() >= 1 },
   { id: 'goud5', name: 'Vijf keer goud', how: 'Haal goud op 5 tafels.', tier: 'goud', em: '🎖️', test: () => goldCount() >= 5 },

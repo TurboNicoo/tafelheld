@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '2.1';
+const VERSION = '3.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,32 +9,12 @@ const COLORS = ['#ff5d73', '#ff8a3d', '#f5b400', '#3cb94a', '#17b3a6', '#2f95f0'
 const color = (t) => COLORS[(t - 1) % 10];
 const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-/* ---------------- Uil (mascotte) ---------------- */
+/* ---------------- Bonno (held) ---------------- */
 // mood: 'happy' (kijkt), 'cheer' (juicht), 'think' (denkt mee na een foutje)
+// Bonno (held van Team Bonno) in een houding: happy = zwaaien, cheer = juichen, think = denken, point = wijzen, jump = springen
+const POSES = { happy: 'zwaaien', cheer: 'juichen', think: 'denken', point: 'wijzen', jump: 'springen', sad: 'verdrietig' };
 function owl(mood = 'happy', cls = '') {
-  const eyes = mood === 'cheer'
-    ? '<path d="M27 49 Q37 39 47 49" /><path d="M53 49 Q63 39 73 49" />'
-    : `<circle cx="37" cy="48" r="13" fill="#fff"/><circle cx="63" cy="48" r="13" fill="#fff"/>
-       <g class="pupils"><circle cx="${mood === 'think' ? 40 : 37}" cy="${mood === 'think' ? 44 : 49}" r="6.5" fill="#2b2250"/><circle cx="${mood === 'think' ? 66 : 63}" cy="${mood === 'think' ? 44 : 49}" r="6.5" fill="#2b2250"/>
-       <circle cx="${mood === 'think' ? 42 : 39}" cy="${mood === 'think' ? 42 : 47}" r="2.2" fill="#fff"/><circle cx="${mood === 'think' ? 68 : 65}" cy="${mood === 'think' ? 42 : 47}" r="2.2" fill="#fff"/></g>`;
-  const wingL = mood === 'cheer' ? 'rotate(-35 22 70)' : 'rotate(0 22 70)';
-  const wingR = mood === 'cheer' ? 'rotate(35 78 70)' : 'rotate(0 78 70)';
-  return `<svg class="owl owl-${mood} ${cls}" viewBox="0 0 100 112" aria-hidden="true">
-    <ellipse cx="50" cy="109" rx="30" ry="3.5" fill="#2b2250" opacity=".14"/>
-    <polygon points="24,34 30,12 42,30" fill="url(#ow-wing)"/><polygon points="76,34 70,12 58,30" fill="url(#ow-wing)"/>
-    <g class="wing" transform="${wingL}"><ellipse cx="18" cy="72" rx="10" ry="18" fill="url(#ow-wing)"/></g>
-    <g class="wing" transform="${wingR}"><ellipse cx="82" cy="72" rx="10" ry="18" fill="url(#ow-wing)"/></g>
-    <ellipse cx="50" cy="64" rx="34" ry="42" fill="url(#ow-body)"/>
-    <ellipse cx="50" cy="80" rx="21" ry="24" fill="url(#ow-belly)"/>
-    <ellipse cx="34" cy="34" rx="9" ry="5" fill="#fff" opacity=".3" transform="rotate(-30 34 34)"/>
-    <ellipse cx="27" cy="61" rx="6" ry="3.5" fill="#ff7a8a" opacity=".45"/><ellipse cx="73" cy="61" rx="6" ry="3.5" fill="#ff7a8a" opacity=".45"/>
-    <path d="M42 76 q3 4 6 0 M52 76 q3 4 6 0 M47 86 q3 4 6 0" stroke="#e8a03c" stroke-width="2" fill="none" stroke-linecap="round"/>
-    <g class="eyes" stroke="#2b2250" stroke-width="4.5" fill="none" stroke-linecap="round">${eyes}</g>
-    <polygon points="45,58 55,58 50,66" fill="#ff7a3c"/>
-    <ellipse cx="41" cy="106" rx="7" ry="4" fill="#ff7a3c"/><ellipse cx="59" cy="106" rx="7" ry="4" fill="#ff7a3c"/>
-    <polygon points="50,6 78,17 50,28 22,17" fill="#2b2250"/><rect x="38" y="20" width="24" height="9" rx="2" fill="#2b2250"/>
-    <path d="M50 17 L74 21 L74 31" stroke="#ffc53d" stroke-width="2.5" fill="none"/><circle cx="74" cy="32" r="3" fill="#ffc53d"/>
-  </svg>`;
+  return `<img class="owl bonno owl-${mood} ${cls}" src="img/helden/bonno-${POSES[mood] || 'zwaaien'}.webp" alt="Bonno" draggable="false">`;
 }
 const TIPS = [
   'Keer 10 is makkelijk: zet er een 0 achter. 7 × 10 = 70!',
@@ -65,7 +45,7 @@ const KEY = 'tafelheld-v1'; // oude opslag (één speler), wordt eenmalig omgeze
 const PKEY = 'tafelheld-spelers';
 const AVATARS = ['🦊', '🐼', '🐯', '🦄', '🐸', '🐶', '🐱', '🐵', '🐰', '🐨', '🐙', '🦖'];
 const DEFAULTS = {
-  name: '', avatar: '🦊', trophies: {}, games: {}, stars: 0, stats: {}, tables: [2, 3, 4, 5], history: [], streak: 0, streakDay: null,
+  name: '', avatar: '🦊', royal: null, trophies: {}, games: {}, stars: 0, stats: {}, tables: [2, 3, 4, 5], history: [], streak: 0, streakDay: null,
   settings: { speak: true, sound: true, length: 10, testLength: 20, engine: 'auto', engineChosen: false }, jufLevel: 1,
 };
 /* Spelers: elk kind een eigen profiel (naam, dier, sterren, bekers). De app onthoudt wie er speelt. */
@@ -115,10 +95,11 @@ function save() {
   if (me && (me.name !== S.name || me.avatar !== S.avatar)) { me.name = S.name; me.avatar = S.avatar; savePlayers(); }
 }
 
-function record(a, t, ok) {
+// ms = bedenktijd; goed binnen de tijd van het klokje van je niveau telt als "snel goed" (f).
+function record(a, t, ok, ms) {
   const k = a + 'x' + t;
   const s = S.stats[k] || (S.stats[k] = { r: 0, w: 0, c: 0, last: null });
-  if (ok) { s.r++; s.c++; } else { s.w++; s.c = 0; }
+  if (ok) { s.r++; s.c++; if (ms != null && ms <= clockSecs() * 1000) s.f = 1; } else { s.w++; s.c = 0; s.f = 0; }
   s.last = ok ? 1 : 0;
   save();
 }
@@ -300,7 +281,7 @@ const SPEECH_ERR = {
   'service-not-allowed': 'Spraakherkenning is uitgeschakeld in deze browser.',
   'audio-capture': 'Ik vind geen microfoon. Is er een microfoon aangesloten?',
   network: 'De spraakdienst van de browser is niet bereikbaar. Typ je antwoord, of zet bij ⚙️ "Op dit apparaat" aan.',
-  'offline-load': 'Uil kon het luister-bestand niet laden. Check de internetverbinding (eenmalig nodig) en druk nog eens op 🎤.',
+  'offline-load': 'Bonno kon het luister-bestand niet laden. Check de internetverbinding (eenmalig nodig) en druk nog eens op 🎤.',
   unsupported: 'Deze browser kan niet luisteren. Typ je antwoord.',
   'audio-stuck': 'De microfoon start niet goed op. Druk op de microfoonknop 🎤 om het nog eens te proberen.',
   'silent-mic': /Mac/.test(navigator.platform)
@@ -342,6 +323,7 @@ async function report(what) {
 
 /* ---------------- confetti ---------------- */
 function confetti(n = 140) {
+  if (S.settings && S.settings.rustig) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c = $('#confetti'); const ctx = c.getContext('2d');
   c.width = innerWidth; c.height = innerHeight;
@@ -366,8 +348,10 @@ let epoch = 0; // ongeldig maken van oude timers/callbacks bij elk nieuw scherm 
 let timerRAF = 0;
 let onKey = null;
 let currentScreen = '';
+// Rustige weergave (bijv. TOS): body-klasse zet beweging, drukke plaatjes en confetti uit.
+function applyLook() { document.body.classList.toggle('rustig', !!(S.settings && S.settings.rustig)); }
 let go = function (screen, opts = {}) {
-  currentScreen = screen;
+  currentScreen = screen; applyLook();
   epoch++; stopListening(); if (OFF && screen !== 'play') OFF.release(); if (synth) synth.cancel(); cancelAnimationFrame(timerRAF); onKey = null;
   SCREENS[screen](opts);
   window.scrollTo(0, 0);
@@ -408,7 +392,7 @@ let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault(); installEvt = e;
   const b = $('#install'); if (b) b.hidden = false;
-  const c = $('#installcard'); if (c && !isApp()) { c.hidden = false; $('#installbtn').hidden = false; $('#installtxt').textContent = 'Dan staat Uil gewoon tussen je apps, zonder website eromheen.'; }
+  const c = $('#installcard'); if (c && !isApp()) { c.hidden = false; $('#installbtn').hidden = false; $('#installtxt').textContent = 'Dan staat Tafelheld gewoon tussen je apps, zonder website eromheen.'; }
 });
 window.addEventListener('appinstalled', () => { S.installed = true; save(); const c = $('#installcard'); if (c) c.hidden = true; });
 // Draait Tafelheld als geïnstalleerde app? Dan nooit meer om installatie vragen.
@@ -434,21 +418,27 @@ const SCREENS = {
   // Nieuwe speler aanmaken
   name({ extra } = {}) {
     let av = AVATARS[Math.floor(Math.random() * AVATARS.length)];
+    let royal = null; let calm = false;
     const draw = () => {
       app.innerHTML = `
         ${extra ? topbar('Nieuwe speler', 'who', 'plus') : ''}
         <div class="card stack center" style="max-width:560px;margin:${extra ? '0' : '6vh'} auto 0">
           ${owl('cheer', 'owl-xl')}
           <h1>${extra ? 'Wie is de nieuwe speler?' : 'Welkom bij Tafelheld!'}</h1>
-          <p class="muted" style="font-size:19px;margin:0">Ik ben Uil. Samen worden we kampioen in de tafels. Hoe heet jij?</p>
+          <p class="muted" style="font-size:19px;margin:0">Ik ben Bonno! Samen worden we kampioen in de tafels. Hoe heet jij?</p>
           <label class="field"><input type="text" id="nm" maxlength="20" autocomplete="off" placeholder="Jouw naam"></label>
           <p style="margin:0;font-weight:600">Kies jouw dier:</p>
           <div class="avatars">${AVATARS.map((x) => `<button class="avbtn ${x === av ? 'on' : ''}" data-av="${x}" aria-label="${x}">${x}</button>`).join('')}</div>
+          <p style="margin:0;font-weight:600">Wat wil jij later worden?</p>
+          <div class="seg" id="royal"><button data-v="koning" class="${royal === 'koning' ? 'on' : ''}">👑 Tafelkoning</button><button data-v="koningin" class="${royal === 'koningin' ? 'on' : ''}">👑 Tafelkoningin</button></div>
+          <label class="switch rustig-switch" style="text-align:left"><span>🌿 Rustige weergave<small>Minder beweging en drukte, meer tijd. Fijn bij bijvoorbeeld TOS. Later te wijzigen bij ⚙️.</small></span><input type="checkbox" id="rustignew" ${calm ? 'checked' : ''}></label>
           <button class="btn big" id="ok">Let's go! 🚀</button>
         </div>`;
       const inp = $('#nm');
       app.querySelectorAll('.avbtn').forEach((b) => (b.onclick = () => { const v = inp.value; av = b.dataset.av; draw(); $('#nm').value = v; }));
-      const done = () => { const v = $('#nm').value.trim(); if (!v) { $('#nm').focus(); return; } newPlayer(v, av); sessionStorage.setItem('tafelheld-gekozen', '1'); go('home'); };
+      $('#rustignew').onchange = (e) => { calm = e.target.checked; document.body.classList.toggle('rustig', calm); };
+      app.querySelectorAll('#royal button').forEach((b) => (b.onclick = () => { const v = $('#nm').value; royal = b.dataset.v; draw(); $('#nm').value = v; }));
+      const done = () => { const v = $('#nm').value.trim(); if (!v) { $('#nm').focus(); return; } newPlayer(v, av); S.royal = royal; S.settings.rustig = calm; save(); sessionStorage.setItem('tafelheld-gekozen', '1'); go('home'); };
       $('#ok').onclick = done;
       $('#nm').onkeydown = (e) => { if (e.key === 'Enter') done(); };
     };
@@ -475,6 +465,13 @@ const SCREENS = {
     const greet = hour < 12 ? 'Goedemorgen' : hour < 18 ? 'Hoi' : 'Goedenavond';
     const lastTest = S.history[S.history.length - 1];
     let known = 0; for (let x = 1; x <= 10; x++) for (let y = 1; y <= 10; y++) if (factState(x, y) === 'good') known++;
+    const mission = (cls, attrs, bg, ico, title, sub, chip = '', extra = '') => `<button class="mission ${cls}" ${attrs}>
+      ${bg ? `<span class="mi-bg" style="background-image:url(img/plek/${bg}.webp)"></span>` : '<span class="mi-bg mi-rays"></span>'}
+      ${extra}
+      <span class="mi-ico">${icon(ico)}</span>
+      ${chip ? `<em class="mi-chip">${chip}</em>` : ''}
+      <span class="mi-label"><b>${title}</b><small>${sub}</small></span>
+    </button>`;
     const modeCard = (cls, attrs, ico, title, sub, chip = '') => `<button class="mode ${cls}" ${attrs}>
       <span class="ico">${icon(ico)}</span><span class="mtxt"><b>${title}</b><span>${sub}</span>${chip ? `<em>${chip}</em>` : ''}</span><span class="arrow"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>`;
     app.innerHTML = `
@@ -488,26 +485,26 @@ const SCREENS = {
       </div>
       <div class="card row" id="installcard" hidden style="margin-bottom:16px;background:#fff8dd;border:3px solid #ffc53d">
         <span style="font-size:36px">📲</span>
-        <div style="flex:1;min-width:180px"><b style="font-size:19px">Installeer Tafelheld als app</b><div class="muted" id="installtxt">Dan staat Uil gewoon tussen je apps, zonder website eromheen.</div></div>
+        <div style="flex:1;min-width:180px"><b style="font-size:19px">Installeer Tafelheld als app</b><div class="muted" id="installtxt">Dan staat Tafelheld gewoon tussen je apps, zonder website eromheen.</div></div>
         <button class="btn green" id="installbtn">Installeren</button>
         <button class="icon-btn" id="installx" aria-label="Niet meer tonen">✕</button>
       </div>
-      <div class="hero">
-        ${owl('happy', 'owl-hero')}
-        <div class="hero-txt">
-          <h1>${greet} ${esc(S.name)}!</h1>
-          <div class="speech"><b>Tip van Uil</b><br>${tipOfDay()}</div>
-        </div>
+      <div class="banner">
+        <div class="banner-bg"></div>
+        <div class="logo"><span>Tafel</span><span>held</span></div>
+        ${owl(hour < 12 ? 'happy' : 'point', 'banner-bonno')}
+        <div class="speech banner-speech"><b>${greet} ${esc(S.name)}!</b><br>${tipOfDay()}</div>
       </div>
-      <div class="modes">
-        ${modeCard('m-calm', 'data-go="setup" data-mode="calm"', 'calm', 'Rustig oefenen', 'In je eigen tempo. Geen klok, wel tips.')}
-        ${modeCard('m-voice', 'data-go="setup" data-mode="voice"', 'mic', 'Hardop zeggen', 'Zeg het antwoord, Uil luistert mee.')}
-        ${modeCard('m-juf', 'data-go="setup" data-mode="juf"', 'juf', 'Juf vraagt!', 'Oefen voor als de juf jou iets vraagt en de klas kijkt.')}
-        ${modeCard('m-test', 'data-go="setup" data-mode="test"', 'test', 'Proeftoets', 'Op papier of mondeling, met een cijfer.', lastTest ? `Laatste cijfer: ${lastTest.grade}` : '')}
-        ${hard.length ? modeCard('m-hard', 'id="hard"', 'hard', 'Lastige sommen', `${hard.length} ${hard.length === 1 ? 'som' : 'sommen'} om nog even te oefenen.`) : ''}
-        ${modeCard('m-games', 'data-go="games"', 'games', 'Spelletjes', 'Ballonnen, memory en de raketrace.', 'Win bekers!')}
-        ${modeCard('m-cabinet', 'data-go="cabinet"', 'trophy', 'Mijn prijzenkast', 'Al je bekers in een echte vitrinekast.', `${trophyCount()} van ${TROPHIES.length} bekers`)}
-        ${modeCard('m-stars', 'data-go="progress"', 'medal', 'Mijn medailles', 'Kijk hoe goed je alle tafels al kent.', `${known} van 100 sommen kun je al!`)}
+      ${levelCard()}
+      <div class="missions">
+        ${mission('mi-calm', 'data-go="setup" data-mode="calm"', 'park', 'calm', 'Rustig oefenen', 'Zonder klok, met tips')}
+        ${mission('mi-voice', 'data-go="setup" data-mode="voice"', 'straat', 'mic', 'Hardop zeggen', 'Bonno luistert mee')}
+        ${mission('mi-juf', 'data-go="setup" data-mode="juf"', 'klas', 'juf', 'Juf vraagt!', 'Oefen voor in de klas', '', `<span class="board">${rand([[6, 7], [8, 4], [7, 9], [3, 8]].map(([x, y]) => `${x}×${y}`))}</span>`)}
+        ${mission('mi-test', 'data-go="setup" data-mode="test"', 'toren', 'test', 'Proeftoets', 'Papier of mondeling', lastTest ? `Laatste cijfer ${lastTest.grade}` : '')}
+        ${mission('mi-games wide', 'data-go="games"', 'wolkenbasis', 'games', 'Spelletjes', 'Ballonnen · Memory · Raketrace', 'Win bekers!', `<img class="mi-bonno" src="img/helden/bonno-springen.webp" alt="">`)}
+        ${mission('mi-cabinet', 'data-go="cabinet"', '', 'trophy', 'Prijzenkast', `${trophyCount()} van ${TROPHIES.length} bekers`, '', `<span class="mi-cup" data-cup="goud|⭐|0">${cupSVG('goud', '⭐')}</span>`)}
+        ${mission('mi-medals', 'data-go="progress"', '', 'medal', 'Medailles', `${known} van 100 sommen`)}
+        ${hard.length ? mission('mi-hard wide', 'id="hard"', '', 'hard', 'Lastige sommen', `${hard.length} ${hard.length === 1 ? 'som' : 'sommen'} om nog even te oefenen`) : ''}
       </div>
       <p class="center muted" style="font-size:13px;margin-top:24px">Tafelheld versie ${VERSION}${window.BUILD ? ' · ' + window.BUILD : ''}</p>`;
     if (installEvt) $('#install').hidden = false;
@@ -525,6 +522,7 @@ const SCREENS = {
     $('#installx').onclick = () => { S.installed = true; save(); card.hidden = true; };
     $('#installbtn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null; if (r.outcome === 'accepted') card.hidden = true; };
     $('#install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#install').hidden = true; };
+    fillCupImages(app);
     const h = $('#hard');
     if (h) h.onclick = () => startSession({ mode: 'calm', tables: [], pool: hard, n: Math.min(Math.max(hard.length, 5), S.settings.length) });
   },
@@ -534,7 +532,7 @@ const SCREENS = {
     if (mode !== 'calm' && engine() === 'offline') OFF.load().catch(() => {});
     let sel = new Set(S.tables);
     let how = 'paper';
-    let level = S.jufLevel || 1;
+    let level = S.clockOff ? 1 : 2;
     let tlen = S.settings.testLength;
     const draw = () => {
       app.innerHTML = `
@@ -561,15 +559,14 @@ const SCREENS = {
             <h3>Hoeveel sommen?</h3>
             <div class="seg" id="tlen">${[10, 20, 30].map((n) => `<button data-v="${n}" class="${tlen === n ? 'on' : ''}">${n}</button>`).join('')}</div>
           </div>` : ''}
-          ${mode === 'juf' ? `
+          ${mode === 'juf' || mode === 'voice' ? `
           <div class="card stack">
-            <h3>Hoe spannend?</h3>
+            <h3>Klokje</h3>
             <div class="seg" id="lvl">
-              <button data-v="1" class="${level === 1 ? 'on' : ''}">🐢 Rustig</button>
-              <button data-v="2" class="${level === 2 ? 'on' : ''}">⏱️ Met klokje</button>
-              <button data-v="3" class="${level === 3 ? 'on' : ''}">⚡ Snel als de juf</button>
+              <button data-v="2" class="${level === 2 ? 'on' : ''}">⏱️ Mijn klokje: ${clockSecs()} sec</button>
+              <button data-v="1" class="${level === 1 ? 'on' : ''}">🐢 Zonder klokje</button>
             </div>
-            <p class="muted" style="margin:0">Begin rustig. Gaat het goed? Dan maak je het steeds een beetje spannender.</p>
+            <p class="muted" style="margin:0">Jij bent <b>${lvName(levelNow())}</b> (niveau ${levelNow() + 1}). Hoe hoger je niveau, hoe sneller het klokje.</p>
           </div>` : ''}
           ${(mode === 'voice' || mode === 'juf' || (mode === 'test' && how === 'oral')) && !canListen() ? `<div class="notice">🎤 Deze browser kan niet luisteren. Je kunt je antwoord typen.</div>` : ''}
           <div class="center"><button class="btn big green" id="go" ${sel.size ? '' : 'disabled'}>Start! 🚀</button></div>
@@ -584,13 +581,13 @@ const SCREENS = {
       $('#go').onclick = () => {
         const tables = [...sel].sort((a, b) => a - b);
         S.tables = tables;
-        if (mode === 'juf') S.jufLevel = level;
+        if (mode === 'juf' || mode === 'voice') S.clockOff = level === 1;
         if (mode === 'test') S.settings.testLength = tlen;
         save();
         if (mode === 'juf') go('jufIntro', { tables, level });
         else if (mode === 'test' && how === 'paper') go('sheet', { tables, n: tlen });
         else if (mode === 'test') startSession({ mode: 'oral', tables, n: tlen });
-        else startSession({ mode, tables });
+        else startSession({ mode, tables, level: mode === 'voice' ? level : 1 });
       };
     };
     draw();
@@ -670,7 +667,7 @@ const SCREENS = {
         : pct >= 0.5 ? 'Lekker geoefend! Elke keer word je beter.'
           : 'Goed dat je oefent! Zo leer je het. Probeer het nog eens rustig.';
     let extra = '';
-    if (r.mode === 'juf' && pct >= 0.9 && r.level < 3) extra = `<div class="notice">🎉 Dat ging super! Probeer de volgende keer <b>${r.level === 1 ? '⏱️ Met klokje' : '⚡ Snel als de juf'}</b>.</div>`;
+    if ((r.mode === 'juf' || r.mode === 'voice') && pct >= 0.9 && r.level === 1) extra = `<div class="notice">🎉 Dat ging super! Probeer het de volgende keer <b>met je klokje</b> ⏱️.</div>`;
     app.innerHTML = `
       <div class="card stack center" style="max-width:640px;margin:4vh auto 0">
         ${owl(pct >= 0.5 ? 'cheer' : 'happy', 'owl-lg')}
@@ -729,8 +726,9 @@ const SCREENS = {
         <div class="card stack">
           <label class="field">Naam<input type="text" id="nm" maxlength="20" value="${esc(S.name)}"></label>
           <div class="field">Jouw dier<div class="avatars" id="avs">${AVATARS.map((x) => `<button class="avbtn ${x === S.avatar ? 'on' : ''}" data-av="${x}" aria-label="${x}">${x}</button>`).join('')}</div></div>
-          <label class="switch">🔊 Uil leest de som voor<input type="checkbox" id="speak" ${S.settings.speak ? 'checked' : ''}></label>
+          <label class="switch">🔊 Bonno leest de som voor<input type="checkbox" id="speak" ${S.settings.speak ? 'checked' : ''}></label>
           <label class="switch">🎵 Geluidjes<input type="checkbox" id="sound" ${S.settings.sound ? 'checked' : ''}></label>
+          <label class="switch rustig-switch"><span>🌿 Rustige weergave<small>Bijvoorbeeld voor kinderen met TOS of die snel afgeleid zijn: geen bewegende plaatjes, geen confetti, rustige kleuren, grotere letters en het klokje krijgt 1,5 keer zoveel tijd.</small></span><input type="checkbox" id="rustig" ${S.settings.rustig ? 'checked' : ''}></label>
           <div class="field">Sommen per oefenronde
             <div class="seg" id="len">${[5, 10, 15, 20].map((n) => `<button data-v="${n}" class="${S.settings.length === n ? 'on' : ''}">${n}</button>`).join('')}</div>
           </div>
@@ -746,7 +744,7 @@ const SCREENS = {
               ${OFF ? `<button data-v="offline" class="${S.settings.engineChosen && S.settings.engine === 'offline' ? 'on' : ''}">📱 Op dit apparaat</button>` : ''}
             </div>
           </div>
-          <p style="margin:0;font-size:15px" class="muted"><b>Automatisch:</b> via de browser als die kan luisteren, anders op dit apparaat.<br><b>Op dit apparaat:</b> Uil luistert zelf, zonder internet. Er gaat geen geluid naar buiten. De eerste keer wordt eenmalig een luister-bestand van ±45 MB gedownload.<br>
+          <p style="margin:0;font-size:15px" class="muted"><b>Automatisch:</b> via de browser als die kan luisteren, anders op dit apparaat.<br><b>Op dit apparaat:</b> Bonno luistert zelf, zonder internet. Er gaat geen geluid naar buiten. De eerste keer wordt eenmalig een luister-bestand van ±45 MB gedownload.<br>
           <b>Via de browser:</b> Chrome en Android sturen het geluid naar Google, Edge naar Microsoft, Safari naar Apple. Werkt alleen met internet.</p>
           <p style="margin:0" class="muted">Spraak: ${canListen() ? '✅ beschikbaar' : '❌ niet beschikbaar in deze browser (typen werkt wel)'} · Voorleesstem: ${nlVoice() ? '✅ ' + esc(nlVoice().name) : '⚠️ geen Nederlandse stem gevonden'}</p>
           <button class="btn ghost" id="testmic">🎤 Test de microfoon</button>
@@ -768,7 +766,7 @@ const SCREENS = {
     $('#len').querySelectorAll('button').forEach((b) => (b.onclick = () => { len = +b.dataset.v; $('#len').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
     $('#save').onclick = () => {
       const v = $('#nm').value.trim(); if (v) S.name = v;
-      S.settings.speak = $('#speak').checked; S.settings.sound = $('#sound').checked; S.settings.length = len;
+      S.settings.speak = $('#speak').checked; S.settings.sound = $('#sound').checked; S.settings.length = len; S.settings.rustig = $('#rustig').checked; applyLook();
       save(); go('home');
     };
     // Diagnose op het scherm (voor foutzoeken op telefoon/tablet).
@@ -790,7 +788,7 @@ const SCREENS = {
       showDiag('starten…');
       const tick = setInterval(() => { if (!listening) return clearInterval(tick); showDiag('luisteren…'); }, 500);
       const out = $('#mictest');
-      out.textContent = OFF && engine() === 'offline' && !OFF.isLoaded() ? '🦉 Uil leert luisteren… (eerste keer even geduld)' : 'Zeg maar een getal…';
+      out.textContent = OFF && engine() === 'offline' && !OFF.isLoaded() ? '👂 Bonno leert luisteren… (eerste keer even geduld)' : 'Zeg maar een getal…';
       listen({
         onStart: () => (out.textContent = 'Zeg maar een getal… 👂'),
         onLevel: (v) => { const m = $('#lvlbar'); if (m) m.style.width = Math.round(v * 100) + '%'; },
@@ -829,6 +827,7 @@ function startSession({ mode, tables, pool, n, level }) {
   go('play');
 }
 function newQuestion() {
+  sess.askedAt = performance.now();
   Object.assign(sess, { micHelp: false, input: '', tries: 0, status: 'ask', heard: '', msg: '', showHint: false, firstRecorded: false });
 }
 const cur = () => sess.deck[sess.i];
@@ -859,7 +858,8 @@ function renderPlay() {
       <div class="kids">${kids.map((k) => `<span>${k}</span>`).join('')}</div>
     </div>`;
   } else {
-    stage = `<div class="card qcard ${sess.status === 'good' ? 'good' : sess.status === 'bad' || sess.status === 'reveal' ? 'bad' : ''}">${qHtml}</div>`;
+    stage = `<div class="card qcard ${sess.status === 'good' ? 'good' : sess.status === 'bad' || sess.status === 'reveal' ? 'bad' : ''}">${qHtml}</div>
+      ${sess.level > 1 ? '<div class="timer"><div id="tbar"></div></div>' : ''}`;
   }
 
   app.innerHTML = `
@@ -915,7 +915,7 @@ function renderPlay() {
   };
 }
 
-function setMic(state) { const m = $('#mic'); if (!m) return; m.classList.toggle('listening', state === 'listening'); m.classList.toggle('speaking', state === 'speaking'); m.textContent = state === 'speaking' ? '🦉' : state === 'listening' ? '👂' : '🎤'; }
+function setMic(state) { const m = $('#mic'); if (!m) return; m.classList.toggle('listening', state === 'listening'); m.classList.toggle('speaking', state === 'speaking'); m.textContent = state === 'speaking' ? '🗣️' : state === 'listening' ? '👂' : '🎤'; }
 function setHeard(t) { sess.heard = t; const h = $('#heard'); if (h) h.textContent = t; }
 
 // Som voorlezen (indien aan) en daarna automatisch luisteren.
@@ -927,7 +927,8 @@ function askOut() {
   if (sess.useVoice && !sess.typed) setMic('speaking');
   speak(text, () => {
     if (my !== epoch) return;
-    if (sess.mode === 'juf' && sess.level > 1) startTimer(my);
+    sess.askedAt = performance.now();
+    if ((sess.mode === 'juf' || sess.mode === 'voice') && sess.level > 1) startTimer(my);
     if (sess.useVoice && !sess.typed) startListening(my);
     else setMic('idle');
   });
@@ -936,7 +937,7 @@ function askOut() {
 function startListening(my) {
   if (my !== epoch) return;
   listen({
-    onLoading: () => { setMic('speaking'); setHeard('🦉 Uil leert luisteren… (alleen de eerste keer, even geduld)'); },
+    onLoading: () => { setMic('speaking'); setHeard('👂 Bonno leert luisteren… (alleen de eerste keer, even geduld)'); },
     onStart: () => { setMic('listening'); setHeard('Ik luister… 👂'); setTimeout(() => { if (listening) report('luistert-3s'); }, 3000); },
     onLevel: (v) => { const m = $('#mic'); if (m) m.style.setProperty('--lvl', v.toFixed(2)); },
     onInterim: (t) => { if (my === epoch) setHeard('👂 ' + t); },
@@ -963,11 +964,11 @@ function startListening(my) {
 }
 
 function startTimer(my) {
-  const total = sess.level === 2 ? 10000 : 6000;
+  const total = clockSecs() * 1000;
   const t0 = performance.now();
   const qi = sess.i; const s0 = sess;
   const tick = (now) => {
-    if (sess !== s0 || sess.i !== qi || !['ask', 'bad'].includes(sess.status) || !$('.classroom')) return;
+    if (sess !== s0 || sess.i !== qi || !['ask', 'bad'].includes(sess.status) || !$('#tbar')) return;
     const left = Math.max(0, 1 - (now - t0) / total);
     const bar = $('#tbar'); if (bar) bar.style.width = left * 100 + '%';
     if (left > 0) timerRAF = requestAnimationFrame(tick);
@@ -1001,7 +1002,9 @@ function submit(n, spoken) {
   sess.input = String(n);
   cancelAnimationFrame(timerRAF);
   stopListening();
-  if (!sess.firstRecorded) { record(a, t, ok); sess.firstRecorded = true; sess.results.push({ a, t, ok }); if (ok) { S.stars++; save(); } }
+  const ms = performance.now() - (sess.askedAt || performance.now());
+  sess.fast = ok && !sess.firstRecorded && ms <= clockSecs() * 1000;
+  if (!sess.firstRecorded) { record(a, t, ok, ms); sess.firstRecorded = true; sess.results.push({ a, t, ok }); if (ok) { S.stars++; save(); } }
 
   if (isExam()) {
     // Mondelinge toets: geen goed/fout per som, wel laten zien wat er gehoord is.
@@ -1017,7 +1020,7 @@ function submit(n, spoken) {
   if (ok) {
     sess.status = 'good';
     const p = rand(PRAISE);
-    sess.msg = (sess.tries ? 'Ja, nu klopt het! ' : p + ' ') + `${a} × ${t} = ${ans} ⭐`;
+    sess.msg = (sess.tries ? 'Ja, nu klopt het! ' : p + ' ') + `${a} × ${t} = ${ans} ⭐` + (sess.fast ? ' ⚡ Snel!' : '');
     sGood();
     renderPlay();
     const my = epoch;
