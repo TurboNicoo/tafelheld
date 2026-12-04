@@ -156,6 +156,7 @@ function trophyModal(t, { fresh }) {
       </div>
     </div>`);
   spinInto($('#spinstage'), t.tier, t.em);
+  gameSay(fresh ? ['c-nieuw', 'c-' + t.id] : ['c-' + t.id], true);
   $('#mclose').onclick = () => { closeModal(); if (fresh) setTimeout(showNextTrophy, 250); };
   $('#modal').onclick = (e) => { if (e.target.id === 'modal') $('#mclose').click(); };
   $('#mclose').focus();
@@ -215,7 +216,7 @@ SCREENS.cabinet = function ({ tab } = {}) {
   const pick = (id) => {
     const t = TROPHIES.find((x) => x.id === id);
     if (S.trophies[t.id]) setTimeout(() => trophyModal(t, { fresh: false }), 650);
-    else toast(`🔒 ${t.how}`);
+    else { toast(`🔒 ${t.how}`); gameSay(['c-' + t.id], true); }
   };
   load3D().then((m) => {
     if (!wrap.isConnected) return;

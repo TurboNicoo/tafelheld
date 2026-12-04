@@ -114,7 +114,9 @@ function stickerModal(s) {
         <div class="row" style="justify-content:center"><button class="btn green" id="st-album">📒 Naar mijn stickerboek</button><button class="btn ghost" id="mclose">Later</button></div>
       </div>
     </div>`);
-  const open = () => { $('#pack').classList.add('open'); $('#st-name').style.visibility = 'visible'; tone([660, 880, 1320], 0.1); confetti(80); };
+  let opened = false;
+  const open = () => { if (opened) return; opened = true; $('#pack').classList.add('open'); $('#st-name').style.visibility = 'visible'; tone([660, 880, 1320], 0.1); confetti(80); setTimeout(() => gameSay(['st-' + s.id], true), 350); };
+  gameSay([s.page === 'glim' ? 'st-glim' : 'st-dag', 'st-tik'], true);
   $('#pack').onclick = open;
   setTimeout(() => { if ($('#pack')) open(); }, 1600);
   $('#mclose').onclick = () => { closeModal(); setTimeout(showNextTrophy, 250); };
@@ -164,6 +166,7 @@ SCREENS.album = function () {
       <p class="muted" style="margin:0">Verzameld op ${new Date(S.stickers[s.id]).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })}</p>
       <button class="btn green" id="mclose">Mooi!</button></div></div>`);
     $('#mclose').onclick = closeModal;
+    gameSay(['st-' + s.id], true);
   }));
 };
 
@@ -236,7 +239,7 @@ showNextTrophy = function () {
 /* ================= Heldenstem offline ================= */
 // Na het starten, rustig op de achtergrond: alle zinnen van je eigen held in de cache, zodat de stem ook zonder internet werkt.
 (function stemVooruit() {
-  const h = HERO(); const flag = 'tafelheld-stem-' + h + '-v3';
+  const h = HERO(); const flag = 'tafelheld-stem-' + h + '-v4';
   if (localStorage.getItem(flag) || !('caches' in window) || !navigator.serviceWorker || !navigator.onLine) return;
   setTimeout(async () => {
     try {

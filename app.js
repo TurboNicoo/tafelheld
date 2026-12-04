@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '4.3';
+const VERSION = '4.4';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
