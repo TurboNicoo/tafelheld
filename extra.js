@@ -236,7 +236,7 @@ showNextTrophy = function () {
 /* ================= Heldenstem offline ================= */
 // Na het starten, rustig op de achtergrond: alle zinnen van je eigen held in de cache, zodat de stem ook zonder internet werkt.
 (function stemVooruit() {
-  const h = HERO(); const flag = 'tafelheld-stem-' + h + '-v2';
+  const h = HERO(); const flag = 'tafelheld-stem-' + h + '-v3';
   if (localStorage.getItem(flag) || !('caches' in window) || !navigator.serviceWorker || !navigator.onLine) return;
   setTimeout(async () => {
     try {

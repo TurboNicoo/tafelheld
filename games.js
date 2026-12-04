@@ -90,7 +90,7 @@ SCREENS.games = function () {
     app.querySelectorAll('.tchip').forEach((b) => (b.onclick = () => { const t = +b.dataset.t; if (sel.has(t) && sel.size > 1) sel.delete(t); else sel.add(t); S.tables = [...sel].sort((x, y) => x - y); save(); draw(); }));
     app.querySelectorAll('#op button').forEach((b) => (b.onclick = () => { S.op = b.dataset.v; save(); draw(); }));
     app.querySelectorAll('[data-play]').forEach((b) => (b.onclick = () => go(b.dataset.play)));
-    app.querySelectorAll('.gcard.locked').forEach((b) => (b.onclick = () => toast(`🔒 Ga eerst naar niveau ${GAME_DEFS.find((d) => b.classList.contains(GAME_INFO[d.id].cls)).lv}. Bekijk je niveau op het hoofdscherm!`)));
+    app.querySelectorAll('.gcard.locked').forEach((b) => (b.onclick = () => { const lv = GAME_DEFS.find((d) => b.classList.contains(GAME_INFO[d.id].cls)).lv; gameSay(['g-l' + lv], true); toast(`🔒 Ga eerst naar niveau ${lv}. Bekijk je niveau op het hoofdscherm!`); }));
     fillCupImages(app);
   };
   draw();
@@ -126,11 +126,14 @@ function gameOver(g, { score, moves, bestRun, secs, pairs }) {
       </div>
     </div>`;
   if (tierWon) { confetti(120); spinInto($('#woncup'), TIER_NAME[tierWon], GAME_EM[g]); }
+  gameSay([g === 'memory' ? 'g-o-klaar' : 'g-o-tijd', ['g-o-bijna', 'g-o-brons', 'g-o-zilver', 'g-o-goud'][tierWon], ...(rec && prev != null ? ['g-o-record'] : [])], true);
   currentScreen = 'gameover';
   if (pendingTrophies.length || pendingLevelUps.length || pendingStickers.length || pendingGoal) setTimeout(showNextTrophy, 1400);
 }
 
 function gameHeader(g, extra = '') {
+  const seen = 'tafelheld-intro-' + g;
+  if (!sessionStorage.getItem(seen)) { sessionStorage.setItem(seen, '1'); setTimeout(() => gameSay(['g-i-' + g], true), 350); }
   return `<div class="topbar">
     <button class="navbtn round" data-go="games" aria-label="Terug naar de spelletjes">${icon('back')}</button>
     ${homeBtn()}
@@ -149,8 +152,16 @@ function runTimer(ms, my, onEnd) {
   };
   requestAnimationFrame(tick);
 }
+// De held praat mee in het spel (alleen echte opnames, niet door elkaar heen).
+function gameSay(clips, priority) {
+  if (!S.settings.speak || !heroVoice()) return;
+  if (voiceAudio && !priority) return;
+  speak('', null, clips, true);
+}
 // Bonno reageert in het spel
 function bonnoReact(ok) {
+  if (ok) { if (Math.random() < 0.5) gameSay([rand(['g-ja1', 'g-ja2', 'g-ja3', 'p2', 'g-ja5', 'g-ja6', currentScreen === 'balloon' ? 'g-knal' : currentScreen === 'rocket' || currentScreen === 'stairs' ? 'g-hoger' : currentScreen === 'memory' ? 'g-gevonden' : 'p1'])]); }
+  else gameSay([rand(['g-nee1', 'g-nee2', 'g-nee3', 'g-nee4'])]);
   const b = $('#gbonno'); if (!b) return;
   b.src = `img/helden/${HERO()}-${ok ? rand(['juichen', 'springen']) : 'denken'}.webp`;
   b.classList.remove('hop', 'nope'); void b.offsetWidth; b.classList.add(ok ? 'hop' : 'nope');
