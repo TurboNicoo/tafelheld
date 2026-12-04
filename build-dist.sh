@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")"
 rm -rf dist && mkdir dist
-rsync -a --exclude .git --exclude dist --exclude '*.sh' --exclude README.md --exclude .gitignore --exclude .DS_Store \
+rsync -a --exclude .git --exclude dist --exclude '*.sh' --exclude README.md --exclude .gitignore --exclude .DS_Store --exclude .env --exclude stem-bron --exclude stem-v4 --exclude '*.py' \
   --exclude vendor/model-nl.tar.gz ./ dist/
 python3 - <<'PY'
 src = 'vendor/model-nl.tar.gz'; size = 20_000_000

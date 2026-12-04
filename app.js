@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '4.0';
+const VERSION = '4.1';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -238,8 +238,34 @@ function nlVoice() {
 }
 // Taalhulp (bijv. bij TOS): alles langzaam voorlezen, korte zinnen, typen kan altijd, meer tijd.
 const taalhulp = () => !!(S.settings && S.settings.taal);
-function speak(text, cb) {
-  if ((!S.settings.speak && !taalhulp()) || !synth) { if (cb) cb(); return; }
+// Echte stem van Bonno of Lettie (stem/<held>/<zin>.mp3); de computerstem alleen als er geen opname is.
+const heroVoice = () => S.settings.heroStem !== false;
+const qClip = (q, pre) => `${pre}${isDiv(q) ? 'd' : ''}-${q[0]}x${q[1]}`;
+const PRAISE_CLIP = (p) => { const i = PRAISE.indexOf(p); return i >= 0 ? 'p' + i : null; };
+let voiceAudio = null;
+function stopVoice() { if (voiceAudio) { voiceAudio.onended = voiceAudio.onerror = null; voiceAudio.pause(); voiceAudio = null; } }
+function playClips(clips, cb, fallback) {
+  let i = 0; let done = false;
+  const fin = () => { if (done) return; done = true; voiceAudio = null; if (cb) setTimeout(cb, 120); };
+  const next = () => {
+    if (i >= clips.length) return fin();
+    const a = new Audio(`stem/${HERO()}/${clips[i++]}.mp3`);
+    if (taalhulp()) { a.playbackRate = 0.85; a.preservesPitch = true; }
+    voiceAudio = a;
+    a.onended = next;
+    a.onerror = () => { if (voiceAudio !== a) return; stopVoice(); done = true; fallback(); };
+    a.play().catch(() => { if (voiceAudio !== a) return; stopVoice(); done = true; fallback(); });
+  };
+  next();
+}
+function speak(text, cb, clips) {
+  if ((!S.settings.speak && !taalhulp()) || (!synth && !clips)) { if (cb) cb(); return; }
+  stopVoice(); if (synth) synth.cancel();
+  if (clips && clips.length && heroVoice()) return playClips(clips, cb, () => ttsSpeak(text, cb));
+  if (!synth) { if (cb) cb(); return; }
+  ttsSpeak(text, cb);
+}
+function ttsSpeak(text, cb) {
   synth.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'nl-NL'; u.rate = taalhulp() ? 0.78 : 0.95; u.pitch = 1.05;
@@ -397,17 +423,17 @@ function applyLook() {
 app.addEventListener('click', (e) => {
   const say = e.target.closest('[data-say]');
   if (say) { e.stopPropagation(); e.preventDefault(); speak(say.dataset.say); return; }
-  if (e.target.closest('#hear') && sess) speak(qSay(cur()));
+  if (e.target.closest('#hear') && sess) speak(qSay(cur()), null, [qClip(cur(), 'q')]);
 }, true);
 let go = function (screen, opts = {}) {
   currentScreen = screen; applyLook();
-  epoch++; stopListening(); if (OFF && screen !== 'play') OFF.release(); if (synth) synth.cancel(); cancelAnimationFrame(timerRAF); onKey = null;
+  epoch++; stopListening(); if (OFF && screen !== 'play') OFF.release(); if (synth) synth.cancel(); stopVoice(); cancelAnimationFrame(timerRAF); onKey = null;
   SCREENS[screen](opts);
   window.scrollTo(0, 0);
   // Taalhulp: Bonno zegt kort waar je bent.
   if (taalhulp() && screen !== 'play') {
     const t = $('.tb-title span');
-    if (screen === 'home' && !sessionStorage.getItem('tafelheld-hoi')) { sessionStorage.setItem('tafelheld-hoi', '1'); speak(`Hoi ${S.name}! Kies een missie.`); }
+    if (screen === 'home' && !sessionStorage.getItem('tafelheld-hoi')) { sessionStorage.setItem('tafelheld-hoi', '1'); speak(`Hoi ${S.name}! Kies een missie.`, null, ['p12']); }
     else if (t) speak(t.textContent);
   }
 };
@@ -890,6 +916,7 @@ const SCREENS = {
           <div class="field">Jouw dier<div class="avatars" id="avs">${AVATARS.map((x) => `<button class="avbtn ${x === S.avatar ? 'on' : ''}" data-av="${x}" aria-label="${x}">${x}</button>`).join('')}</div></div>
           <div class="field">Jouw held${heroPicker(HERO())}</div>
           <label class="switch">🔊 ${heroName()} leest de som voor<input type="checkbox" id="speak" ${S.settings.speak ? 'checked' : ''}></label>
+          <label class="switch">🦸 Echte stem van ${heroName()}<small style="display:block;font-weight:500;opacity:.75">Uit = computerstem</small><input type="checkbox" id="herostem" ${heroVoice() ? 'checked' : ''}></label>
           <label class="switch">🎵 Geluidjes<input type="checkbox" id="sound" ${S.settings.sound ? 'checked' : ''}></label>
           <div class="helpers">
             <h3>Extra hulp</h3>
@@ -950,7 +977,7 @@ const SCREENS = {
     $('#len').querySelectorAll('button').forEach((b) => (b.onclick = () => { len = +b.dataset.v; $('#len').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }));
     $('#save').onclick = () => {
       const v = $('#nm').value.trim(); if (v) S.name = v;
-      S.settings.speak = $('#speak').checked; S.settings.sound = $('#sound').checked; S.settings.length = len; S.settings.rustig = $('#rustig').checked; S.settings.taal = $('#taal').checked; S.settings.deelVrij = $('#deelvrij').checked; applyLook();
+      S.settings.speak = $('#speak').checked; S.settings.heroStem = $('#herostem').checked; S.settings.sound = $('#sound').checked; S.settings.length = len; S.settings.rustig = $('#rustig').checked; S.settings.taal = $('#taal').checked; S.settings.deelVrij = $('#deelvrij').checked; applyLook();
       save(); go('home');
     };
     // Diagnose op het scherm (voor foutzoeken op telefoon/tablet).
@@ -1117,7 +1144,7 @@ function askOut() {
     if ((sess.mode === 'juf' || sess.mode === 'voice') && sess.level > 1) startTimer(my);
     if (sess.useVoice && !sess.typed) startListening(my);
     else setMic('idle');
-  });
+  }, [qClip(cur(), 'q')]);
 }
 
 function startListening(my) {
@@ -1170,7 +1197,7 @@ function timeUp() {
   sess.msg = taalhulp() ? `${qText(q)} = ${qAns(q)}.` : `Geeft niks! ${qText(q)} = ${qAns(q)}. Zeg het maar even hardop na.`;
   sess.showHint = true;
   epoch++; renderPlay();
-  speak(`Geeft niks. ${qSay(q)} is ${qAns(q)}.`);
+  speak(`Geeft niks, hoor. ${qSay(q)} is ${qAns(q)}.`, null, ['p11', qClip(q, 'r')]);
 }
 
 function padKey(d) {
@@ -1210,7 +1237,7 @@ function submit(n, spoken) {
     sGood();
     renderPlay();
     const my = epoch;
-    if (spoken || sess.useVoice) speak(sess.tries ? 'Ja, goed zo!' : p);
+    if (spoken || sess.useVoice) speak(sess.tries ? 'Ja, goed zo!' : p, null, [sess.tries ? 'p9' : PRAISE_CLIP(p)].filter(Boolean));
     setTimeout(() => { if (my === epoch) nextQuestion(); }, sess.useVoice && !sess.typed ? 1500 : 1100);
   } else {
     sess.tries++;
@@ -1220,14 +1247,14 @@ function submit(n, spoken) {
       sess.msg = `Het antwoord is ${ans}. Volgende keer weet je het!`;
       sess.showHint = true;
       renderPlay();
-      if (sess.useVoice) speak(`${qSay(q)} is ${ans}.`);
+      if (sess.useVoice) speak(`${qSay(q)} is ${ans}.`, null, [qClip(q, 'r')]);
     } else {
       sess.status = 'bad';
       sess.msg = (spoken ? `${sess.heard}: ${n}. ` : '') + rand(TRY_AGAIN);
       sess.input = '';
       renderPlay();
       const my = epoch;
-      if (sess.useVoice && !sess.typed) speak('Probeer nog eens.', () => { if (my === epoch) startListening(my); });
+      if (sess.useVoice && !sess.typed) speak('Probeer nog eens.', () => { if (my === epoch) startListening(my); }, ['p10']);
     }
   }
 }

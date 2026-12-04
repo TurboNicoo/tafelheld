@@ -232,3 +232,22 @@ showNextTrophy = function () {
   if (!pendingTrophies.length && !pendingLevelUps.length && pendingGoal) { pendingGoal = false; return goalModal(); }
   return _showNextTrophyG();
 };
+
+/* ================= Heldenstem offline ================= */
+// Na het starten, rustig op de achtergrond: alle zinnen van je eigen held in de cache, zodat de stem ook zonder internet werkt.
+(function stemVooruit() {
+  const h = HERO(); const flag = 'tafelheld-stem-' + h + '-v1';
+  if (localStorage.getItem(flag) || !('caches' in window) || !navigator.serviceWorker || !navigator.onLine) return;
+  setTimeout(async () => {
+    try {
+      const zinnen = await (await fetch('stem/zinnen.json')).json();
+      const c = await caches.open('tafelheld-stem-v1');
+      let missing = 0;
+      for (const k of Object.keys(zinnen)) {
+        const url = `stem/${h}/${k}.mp3`;
+        if (!(await c.match(url))) { const r = await fetch(url); if (r.ok) await c.put(url, r); else missing++; }
+      }
+      if (!missing) localStorage.setItem(flag, '1');
+    } catch { /* volgende keer verder */ }
+  }, 8000);
+})();
