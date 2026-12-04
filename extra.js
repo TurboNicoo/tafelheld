@@ -36,11 +36,11 @@ SCREENS.tips = function ({ t } = {}) {
         <div class="tables">${Array.from({ length: 10 }, (_, i) => i + 1).map((n) => `<button class="tchip ${n === t ? 'on' : ''}" data-t="${n}" style="${n === t ? `background:${color(n)}` : `color:${color(n)}`}">${n}</button>`).join('')}</div>
         <div class="truc-hero" style="--c:${color(t)}">
           ${owl('point', 'truc-hero-img')}
-          <div class="speech"><b>De truc van ${t}</b><br>${T.kort}${taalhulp() ? ` <span class="mi-say" role="button" data-say="${esc(T.kort)}">🔊</span>` : ''}</div>
+          <div class="speech"><b>De truc van ${t}</b><br>${T.kort} <span class="mi-say" role="button" aria-label="Voorlezen" data-say="${esc('De truc van ' + t + '. ' + T.kort)}" data-clip="t-k${t}">🔊</span></div>
         </div>
         <div class="card stack center">
           <div class="truc-sum"><span style="color:${color(t)}">${a}</span> × <span style="color:${color(t)}">${t}</span> = <b>${a * t}</b></div>
-          <p class="truc-uitleg">${T.uitleg(a)}</p>
+          <p class="truc-uitleg">${T.uitleg(a)} <span class="mi-say" role="button" aria-label="Voorlezen" data-say="${esc(T.uitleg(a))}" data-clip="t-u${a}x${t}">🔊</span></p>
           ${dotsHtml([a, t])}
           <div class="truc-a">${Array.from({ length: 10 }, (_, i) => i + 1).map((n) => `<button class="${n === a ? 'on' : ''}" data-a="${n}">${n}</button>`).join('')}</div>
           <small class="muted">Tik op een getal om een andere som te zien.</small>
@@ -53,8 +53,8 @@ SCREENS.tips = function ({ t } = {}) {
         </div>
         <div class="center"><button class="btn big green" id="oefen">Oefen de tafel van ${t} 🚀</button></div>
       </div>`;
-    app.querySelectorAll('.tchip').forEach((b) => (b.onclick = () => { t = +b.dataset.t; sessionStorage.setItem('tafelheld-truc', t); draw(); }));
-    app.querySelectorAll('.truc-a button').forEach((b) => (b.onclick = () => { a = +b.dataset.a; draw(); }));
+    app.querySelectorAll('.tchip').forEach((b) => (b.onclick = () => { t = +b.dataset.t; sessionStorage.setItem('tafelheld-truc', t); draw(); speak('De truc van ' + t + '. ' + TRUCS[t].kort, null, ['t-k' + t]); }));
+    app.querySelectorAll('.truc-a button').forEach((b) => (b.onclick = () => { a = +b.dataset.a; draw(); speak(TRUCS[t].uitleg(a), null, [`t-u${a}x${t}`]); }));
     $('#oefen').onclick = () => startSession({ mode: 'calm', tables: [t] });
   };
   draw();
@@ -236,7 +236,7 @@ showNextTrophy = function () {
 /* ================= Heldenstem offline ================= */
 // Na het starten, rustig op de achtergrond: alle zinnen van je eigen held in de cache, zodat de stem ook zonder internet werkt.
 (function stemVooruit() {
-  const h = HERO(); const flag = 'tafelheld-stem-' + h + '-v1';
+  const h = HERO(); const flag = 'tafelheld-stem-' + h + '-v2';
   if (localStorage.getItem(flag) || !('caches' in window) || !navigator.serviceWorker || !navigator.onLine) return;
   setTimeout(async () => {
     try {

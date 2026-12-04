@@ -1,7 +1,7 @@
 'use strict';
 /* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '4.1';
+const VERSION = '4.2';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -258,9 +258,20 @@ function playClips(clips, cb, fallback) {
   };
   next();
 }
-function speak(text, cb, clips) {
-  if ((!S.settings.speak && !taalhulp()) || (!synth && !clips)) { if (cb) cb(); return; }
+// Vaste zinnen (schermnamen e.d.) staan in stem/zinnen.json: tekst → opname.
+const normZin = (s) => String(s).replace(new RegExp(heroName(), 'g'), '{held}').toLowerCase().replace(/[^a-z0-9{}ëéï]+/g, '');
+let ZIN = null;
+fetch('stem/zinnen.json').then((r) => r.json()).then((z) => { ZIN = {}; for (const [k, v] of Object.entries(z)) ZIN[normZin(v)] = k; }).catch(() => {});
+function clipsFor(text) {
+  if (!ZIN) return null;
+  const k = ZIN[normZin(text)]; if (k) return [k];
+  const first = String(text).split('. ')[0]; const k2 = ZIN[normZin(first)];
+  return k2 ? [k2] : null;
+}
+function speak(text, cb, clips, force) {
+  if ((!S.settings.speak && !taalhulp() && !force) || (!synth && !clips)) { if (cb) cb(); return; }
   stopVoice(); if (synth) synth.cancel();
+  if (!clips) clips = clipsFor(text);
   if (clips && clips.length && heroVoice()) return playClips(clips, cb, () => ttsSpeak(text, cb));
   if (!synth) { if (cb) cb(); return; }
   ttsSpeak(text, cb);
@@ -422,7 +433,7 @@ function applyLook() {
 // Taalhulp: 🔊 op knoppen en de som nog een keer horen.
 app.addEventListener('click', (e) => {
   const say = e.target.closest('[data-say]');
-  if (say) { e.stopPropagation(); e.preventDefault(); speak(say.dataset.say); return; }
+  if (say) { e.stopPropagation(); e.preventDefault(); speak(say.dataset.say, null, say.dataset.clip ? say.dataset.clip.split(',') : null, true); return; }
   if (e.target.closest('#hear') && sess) speak(qSay(cur()), null, [qClip(cur(), 'q')]);
 }, true);
 let go = function (screen, opts = {}) {
