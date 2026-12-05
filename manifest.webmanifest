@@ -1,7 +1,7 @@
 {
-  "name": "Tafelheld – tafels oefenen",
-  "short_name": "Tafelheld",
-  "description": "Oefen de tafels van 1 tot 10 met Bonno en Lettie: rustig, hardop, met spelletjes, bekers en stickers.",
+  "name": "Rekenheld – tafels, plus en min",
+  "short_name": "Rekenheld",
+  "description": "Oefen de tafels, plussommen en minsommen met Bonno en Lettie: rustig, hardop, met spelletjes, bekers en stickers.",
   "lang": "nl",
   "start_url": "./?bron=app",
   "scope": "./",

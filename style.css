@@ -1210,3 +1210,19 @@ body.rustig .sticker.glim::after, body.rustig .pack-front { animation: none; }
 body.rustig .goal-badge { animation: none; }
 /* 🔊 bij de tafeltrucs: in de tekst, niet zwevend */
 .truc-hero .speech .mi-say, .truc-uitleg .mi-say { position: static; display: inline-grid; vertical-align: middle; width: 40px; height: 40px; font-size: 20px; margin-left: 4px; cursor: pointer; box-shadow: 0 3px 0 rgba(20, 8, 70, .25); }
+
+/* =================== Plus en min =================== */
+.mi-pm .mi-label { right: 140px; }
+.pm-board { left: auto; right: 150px; top: 14px; width: auto; font-size: 30px; background: rgba(20, 60, 30, .55); padding: 4px 14px; border-radius: 12px; transform: rotate(-3deg); }
+body.rustig .mi-pm { background: #1a9e93; } body.rustig .mi-pm .mi-label { right: 12px; }
+.pmgroups { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pmchip { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; font-size: 22px; aspect-ratio: auto; }
+.pmchip small { font-size: 12px; }
+.pmmodes { display: grid; gap: 10px; }
+.pmdots .dr { gap: 4px; }
+.pmdots .dr i:nth-child(5) { margin-right: 6px; }
+.pmdots i { width: 16px; height: 16px; }
+.pmdots i.k1 { background: #17b3a6; } .pmdots i.k2 { background: #ff8a3d; }
+.pmdots i.weg { background: #d9d3ee; position: relative; }
+.pmdots i.weg::after { content: ""; position: absolute; left: -2px; right: -2px; top: 50%; height: 3px; margin-top: -1.5px; background: #e8304f; transform: rotate(-35deg); border-radius: 2px; }
+@media (max-width: 520px) { .pmgroups { grid-template-columns: 1fr; } .pmchip { flex-direction: row; justify-content: space-between; gap: 10px; } .pmchip small { flex: 1; text-align: left; } .pm-board { display: none; } }

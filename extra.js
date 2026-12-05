@@ -18,6 +18,7 @@ const TRUCS = {
 // Rijtjes stippen: a rijen van t stippen (bij delen: hoeveel rijen van t?)
 function dotsHtml(q) {
   const [a, t] = q;
+  if (isPM(q)) return pmDots(q);
   if (a * t > 100) return '';
   const rows = Array.from({ length: a }, () => `<span class="dr">${'<i></i>'.repeat(t)}</span>`).join('');
   return `<div class="dots" style="--t:${t};--c:${color(t)}" aria-hidden="true">${rows}</div>
@@ -239,7 +240,7 @@ showNextTrophy = function () {
 /* ================= Heldenstem offline ================= */
 // Na het starten, rustig op de achtergrond: alle zinnen van je eigen held in de cache, zodat de stem ook zonder internet werkt.
 (function stemVooruit() {
-  const h = HERO(); const flag = 'tafelheld-stem-' + h + '-v4';
+  const h = HERO(); const flag = 'tafelheld-stem-' + h + '-v5';
   if (localStorage.getItem(flag) || !('caches' in window) || !navigator.serviceWorker || !navigator.onLine) return;
   setTimeout(async () => {
     try {

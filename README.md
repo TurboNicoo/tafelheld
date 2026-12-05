@@ -1,6 +1,6 @@
-# Tafelheld
+# Rekenheld (voorheen Tafelheld)
 
-Tafels oefenen (1 t/m 10, keer en delen) voor kinderen vanaf 7 jaar, met Bonno en Lettie. Een web-app (PWA) zonder build-stap, voor **persoonlijk gebruik** in ons gezin.
+Tafels oefenen (1 t/m 10, keer en delen) en plus en min tot 20 voor kinderen vanaf 7 jaar, met Bonno en Lettie. Een web-app (PWA) zonder build-stap, voor **persoonlijk gebruik** in ons gezin.
 
 ## Rechten
 - **Code**: alle rechten voorbehouden. Dit is geen open-sourceproject; hergebruik alleen met toestemming.

@@ -1,7 +1,7 @@
 'use strict';
-/* Tafelheld — tafels oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
+/* Rekenheld (was Tafelheld) — tafels, plussen en minnen oefenen: rustig, hardop, "juf vraagt" en proeftoets. Alles blijft op dit apparaat. */
 
-const VERSION = '4.4';
+const VERSION = '5.0';
 const $ = (s, el = document) => el.querySelector(s);
 const app = $('#app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -100,12 +100,14 @@ function save() {
 
 // ms = bedenktijd; goed binnen de tijd van het klokje van je niveau telt als "snel goed" (f).
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-/* Een som is [a, t] (a × t) of [a, t, 'd'] (deelsom: a·t : t = a). */
+/* Een som is [a, t] (a × t), [a, t, 'd'] (deelsom: a·t : t = a), [a, b, 'p'] (a + b) of [a, b, 'm'] (a − b). */
 const isDiv = (q) => q[2] === 'd';
-const qAns = (q) => (isDiv(q) ? q[0] : q[0] * q[1]);
-const qText = (q) => (isDiv(q) ? `${q[0] * q[1]} : ${q[1]}` : `${q[0]} × ${q[1]}`);
-const qSay = (q) => (isDiv(q) ? `${q[0] * q[1]} gedeeld door ${q[1]}` : `${q[0]} keer ${q[1]}`);
-const qKey = (a, t, op) => (op === 'd' ? 'd' : '') + a + 'x' + t;
+const isPM = (q) => q[2] === 'p' || q[2] === 'm';
+const qAns = (q) => (q[2] === 'p' ? q[0] + q[1] : q[2] === 'm' ? q[0] - q[1] : isDiv(q) ? q[0] : q[0] * q[1]);
+const qText = (q) => (q[2] === 'p' ? `${q[0]} + ${q[1]}` : q[2] === 'm' ? `${q[0]} − ${q[1]}` : isDiv(q) ? `${q[0] * q[1]} : ${q[1]}` : `${q[0]} × ${q[1]}`);
+const qSay = (q) => (q[2] === 'p' ? `${q[0]} plus ${q[1]}` : q[2] === 'm' ? `${q[0]} min ${q[1]}` : isDiv(q) ? `${q[0] * q[1]} gedeeld door ${q[1]}` : `${q[0]} keer ${q[1]}`);
+const qKey = (a, t, op) => (op === 'p' ? `p${a}+${t}` : op === 'm' ? `m${a}-${t}` : (op === 'd' ? 'd' : '') + a + 'x' + t);
+const toQ = (a, t, op) => (op ? [a, t, op] : [a, t]);
 // Deeltafels: vrij vanaf niveau 4 (groep 5), of eerder als een ouder ze aanzet.
 const canDivide = () => levelNow() >= 3 || !!(S.settings && S.settings.deelVrij);
 const OPS = () => (canDivide() ? ({ x: ['x'], d: ['d'], mix: ['x', 'd'] }[S.op || 'x'] || ['x']) : ['x']);
@@ -139,11 +141,12 @@ function mastery(t) { let n = 0; for (let a = 1; a <= 10; a++) if (factState(a, 
 function hardFacts() {
   const out = [];
   for (const [k, s] of Object.entries(S.stats)) {
-    const d = k[0] === 'd';
-    const [a, t] = k.replace('d', '').split('x').map(Number);
-    if (s.last === 0 || (s.w > 0 && s.c < 2)) out.push([a, t, s.w, d]);
+    const pm = k.match(/^([pm])(\d+)[+-](\d+)$/);
+    const op = pm ? pm[1] : k[0] === 'd' ? 'd' : '';
+    const [a, t] = pm ? [+pm[2], +pm[3]] : k.replace('d', '').split('x').map(Number);
+    if (s.last === 0 || (s.w > 0 && s.c < 2)) out.push([a, t, s.w, op]);
   }
-  return out.sort((x, y) => y[2] - x[2]).map(([a, t, , d]) => (d ? [a, t, 'd'] : [a, t]));
+  return out.sort((x, y) => y[2] - x[2]).map(([a, t, , op]) => toQ(a, t, op));
 }
 function touchStreak() {
   const today = new Date().toDateString();
@@ -184,6 +187,7 @@ function makeDeck(tables, n, pool) {
 
 function hintQ(q) {
   const [a, t] = q;
+  if (isPM(q)) return hintPM(q);
   if (!isDiv(q)) return hint(a, t);
   const n = a * t;
   if (t === 1) return `Delen door 1 verandert niks: ${n} : 1 = ${n}.`;
@@ -240,7 +244,7 @@ function nlVoice() {
 const taalhulp = () => !!(S.settings && S.settings.taal);
 // Echte stem van Bonno of Lettie (stem/<held>/<zin>.mp3); de computerstem alleen als er geen opname is.
 const heroVoice = () => S.settings.heroStem !== false;
-const qClip = (q, pre) => `${pre}${isDiv(q) ? 'd' : ''}-${q[0]}x${q[1]}`;
+const qClip = (q, pre) => (isPM(q) ? `${pre}-${q[0]}${q[2]}${q[1]}` : `${pre}${isDiv(q) ? 'd' : ''}-${q[0]}x${q[1]}`);
 const PRAISE_CLIP = (p) => { const i = PRAISE.indexOf(p); return i >= 0 ? 'p' + i : null; };
 let voiceAudio = null;
 function stopVoice() { if (voiceAudio) { voiceAudio.onended = voiceAudio.onerror = null; voiceAudio.pause(); voiceAudio = null; } }
@@ -372,7 +376,7 @@ const OS = /Mac/.test(navigator.platform) && !/iPhone|iPad/.test(navigator.userA
 const MIC_SETTINGS = { mac: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone', win: 'ms-settings:privacy-microphone' }[OS];
 function micHelpHtml() {
   const steps = {
-    mac: 'Zet in het scherm dat opent de schakelaar bij <b>Google Chrome</b> (of Edge) aan. Sluit daarna de browser helemaal af met <b>Cmd + Q</b> en open Tafelheld opnieuw.',
+    mac: 'Zet in het scherm dat opent de schakelaar bij <b>Google Chrome</b> (of Edge) aan. Sluit daarna de browser helemaal af met <b>Cmd + Q</b> en open Rekenheld opnieuw.',
     win: 'Zet in het scherm dat opent <b>"Toegang tot microfoon"</b>, <b>"Apps toegang geven tot je microfoon"</b> en <b>"Desktop-apps toegang geven"</b> aan. Herstart daarna de browser.',
     android: 'Ga naar <b>Instellingen → Apps → Chrome → Rechten → Microfoon</b> en kies <b>"Toestaan"</b>.',
     other: 'Geef de browser toegang tot de microfoon in de instellingen van je apparaat.',
@@ -487,7 +491,7 @@ async function makeBackup() {
   const msg = $('#bk-msg');
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: 'Tafelheld back-up' });
+      await navigator.share({ files: [file], title: 'Rekenheld back-up' });
     } else {
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -506,7 +510,7 @@ function readBackup(file) {
     try { b = JSON.parse(r.result); } catch { b = null; }
     const ok = b && b.app === 'tafelheld' && b.players && Array.isArray(b.players.list) && b.data && typeof b.data === 'object'
       && b.players.list.every((p) => p && typeof p.id === 'string' && /^[a-z0-9]+$/i.test(p.id) && b.data[p.id]);
-    if (!ok) { msg.innerHTML = '<div class="notice">⚠️ Dit is geen Tafelheld-back-up.</div>'; return; }
+    if (!ok) { msg.innerHTML = '<div class="notice">⚠️ Dit is geen Rekenheld-back-up.</div>'; return; }
     const names = b.players.list.map((p) => `${p.avatar || ''} ${esc(p.name)}`).join(', ');
     msg.innerHTML = `<div class="notice stack">Back-up van <b>${new Date(b.date).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })}</b> met: ${names}.<br>
       Let op: de voortgang op dit apparaat wordt vervangen door de back-up.
@@ -541,7 +545,7 @@ let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault(); installEvt = e;
   const b = $('#install'); if (b) b.hidden = false;
-  const c = $('#installcard'); if (c && !isApp()) { c.hidden = false; $('#installbtn').hidden = false; $('#installtxt').textContent = 'Dan staat Tafelheld gewoon tussen je apps, zonder website eromheen.'; }
+  const c = $('#installcard'); if (c && !isApp()) { c.hidden = false; $('#installbtn').hidden = false; $('#installtxt').textContent = 'Dan staat Rekenheld gewoon tussen je apps, zonder website eromheen.'; }
 });
 window.addEventListener('appinstalled', () => { S.installed = true; save(); const c = $('#installcard'); if (c) c.hidden = true; });
 // Draait Tafelheld als geïnstalleerde app? Dan nooit meer om installatie vragen.
@@ -574,8 +578,8 @@ const SCREENS = {
         ${extra ? topbar('Nieuwe speler', 'who', 'plus') : ''}
         <div class="card stack center" style="max-width:560px;margin:${extra ? '0' : '6vh'} auto 0">
           <img class="owl owl-xl hero-welcome" src="img/helden/${heroNow()}-juichen.webp" alt="${heroNow() === 'lettie' ? 'Lettie' : 'Bonno'}">
-          <h1>${extra ? 'Wie is de nieuwe speler?' : 'Welkom bij Tafelheld!'}</h1>
-          <p class="muted" style="font-size:19px;margin:0">Ik ben ${heroNow() === 'lettie' ? 'Lettie' : 'Bonno'}! Samen worden we kampioen in de tafels. Hoe heet jij?</p>
+          <h1>${extra ? 'Wie is de nieuwe speler?' : 'Welkom bij Rekenheld!'}</h1>
+          <p class="muted" style="font-size:19px;margin:0">Ik ben ${heroNow() === 'lettie' ? 'Lettie' : 'Bonno'}! Samen worden we kampioen in rekenen. Hoe heet jij?</p>
           <label class="field"><input type="text" id="nm" maxlength="20" autocomplete="off" placeholder="Jouw naam"></label>
           <p style="margin:0;font-weight:600">Kies jouw dier:</p>
           <div class="avatars">${AVATARS.map((x) => `<button class="avbtn ${x === av ? 'on' : ''}" data-av="${x}" aria-label="${x}">${x}</button>`).join('')}</div>
@@ -650,13 +654,13 @@ const SCREENS = {
       </div>
       <div class="card row" id="installcard" hidden style="margin-bottom:16px;background:#fff8dd;border:3px solid #ffc53d">
         <span style="font-size:36px">📲</span>
-        <div style="flex:1;min-width:180px"><b style="font-size:19px">Installeer Tafelheld als app</b><div class="muted" id="installtxt">Dan staat Tafelheld gewoon tussen je apps, zonder website eromheen.</div></div>
+        <div style="flex:1;min-width:180px"><b style="font-size:19px">Installeer Rekenheld als app</b><div class="muted" id="installtxt">Dan staat Rekenheld gewoon tussen je apps, zonder website eromheen.</div></div>
         <button class="btn green" id="installbtn">Installeren</button>
         <button class="icon-btn" id="installx" aria-label="Niet meer tonen">✕</button>
       </div>
       <div class="banner">
         <div class="banner-bg"></div>
-        <div class="logo"><span>Tafel</span><span>held</span></div>
+        <div class="logo"><span>Reken</span><span>held</span></div>
         ${owl(hour < 12 ? 'happy' : 'point', 'banner-bonno')}
         <div class="speech banner-speech"><b>${greet} ${esc(S.name)}!</b><br>${tipOfDay()}</div>
       </div>
@@ -668,6 +672,7 @@ const SCREENS = {
         ${mission('mi-voice', 'data-go="setup" data-mode="voice"', 'straat', 'mic', 'Hardop zeggen', `${heroName()} luistert mee`)}
         ${mission('mi-juf', 'data-go="setup" data-mode="juf"', 'klas', 'juf', 'Juf vraagt!', 'Oefen voor in de klas', '', `<img class="mi-peek" src="img/helden/${HERO()}-denken.webp" alt=""><span class="board">${rand([[6, 7], [8, 4], [7, 9], [3, 8]].map(([x, y]) => `${x}×${y}`))}</span>`)}
         ${mission('mi-test', 'data-go="setup" data-mode="test"', 'toren', 'test', 'Proeftoets', 'Papier of mondeling', lastTest ? `Laatste cijfer ${lastTest.grade}` : '', `<img class="mi-peek" src="img/helden/${HERO()}-wijzen.webp" alt="">`)}
+        ${mission('mi-pm wide', 'data-go="plusmin"', 'park', 'plus', 'Plus en min', 'Optellen en aftrekken', 'Nieuw!', `<img class="mi-bonno" src="img/helden/${HERO()}-juichen.webp" alt=""><span class="board pm-board">${rand(['8 + 5', '13 − 6', '7 + 4', '15 − 8'])}</span>`)}
         ${mission('mi-games wide', 'data-go="games"', 'wolkenbasis', 'games', 'Spelletjes', `${GAME_DEFS.filter(unlocked).length} van ${GAME_DEFS.length} spelletjes vrij`, 'Win bekers!', `<img class="mi-bonno" src="img/helden/${HERO()}-springen.webp" alt="">`)}
         ${mission('mi-cabinet', 'data-go="cabinet"', '', 'trophy', 'Prijzenkast', `${trophyCount()} van ${TROPHIES.length} bekers`, '', `<span class="mi-cup" data-cup="goud|⭐|0">${cupSVG('goud', '⭐')}</span>`)}
         ${mission('mi-medals', 'data-go="progress"', '', 'medal', 'Medailles', `${known} van 100 sommen`)}
@@ -676,7 +681,7 @@ const SCREENS = {
         ${hard.length ? mission('mi-hard wide', 'id="hard"', '', 'hard', 'Lastige sommen', `${hard.length} ${hard.length === 1 ? 'som' : 'sommen'} om nog even te oefenen`) : ''}
       </div>
       ${backupDue() ? '<p class="center" style="margin-top:20px"><button class="btn ghost bk-remind" data-go="settings">💾 Tijd voor een back-up (voor ouders)</button></p>' : ''}
-      <p class="center muted" style="font-size:13px;margin-top:24px">Tafelheld versie ${VERSION}${window.BUILD ? ' · ' + window.BUILD : ''}</p>`;
+      <p class="center muted" style="font-size:13px;margin-top:24px">Rekenheld versie ${VERSION}${window.BUILD ? ' · ' + window.BUILD : ''}</p>`;
     if (installEvt) $('#install').hidden = false;
     // Grote installatiekaart: alleen in de browser (niet als de app al geïnstalleerd is).
     const card = $('#installcard');
@@ -775,7 +780,7 @@ const SCREENS = {
     draw();
   },
 
-  jufIntro({ tables, level }) {
+  jufIntro({ tables, level, pool }) {
     app.innerHTML = `
       ${topbar('Juf vraagt!', 'home', 'juf')}
       <div class="card stack center" style="max-width:640px;margin:0 auto">
@@ -784,7 +789,7 @@ const SCREENS = {
         <p class="muted" style="margin:0">Adem samen met ${heroName()} in en uit.</p>
         <div class="tips" style="text-align:left">
           <div><b>🌬️</b><span>Vraagt de juf iets? Adem eerst <b>rustig in en uit</b>. Dat mag gewoon.</span></div>
-          <div><b>🤫</b><span>Zeg de som <b>zachtjes in je hoofd</b>: "zes keer zeven…"</span></div>
+          <div><b>🤫</b><span>Zeg de som <b>zachtjes in je hoofd</b>: "${pool && pool.length && isPM(pool[0]) ? 'acht plus vijf' : 'zes keer zeven'}…"</span></div>
           <div><b>💬</b><span>Even denken? Zeg: <b>"Mag ik even nadenken?"</b> Dat is heel slim.</span></div>
           <div><b>🌈</b><span>Fout? <b>Geeft niks!</b> Iedereen zegt weleens iets fout. Zo leer je.</span></div>
         </div>
@@ -792,7 +797,7 @@ const SCREENS = {
       </div>`;
     const my = epoch; let inhale = true;
     const iv = setInterval(() => { if (my !== epoch) return clearInterval(iv); inhale = !inhale; const b = $('#br'); if (b) b.textContent = inhale ? 'Adem in…' : 'Adem uit…'; }, 4000);
-    $('#go').onclick = () => startSession({ mode: 'juf', tables, level });
+    $('#go').onclick = () => startSession({ mode: 'juf', tables, level, pool });
   },
 
   play() { renderPlay(); askOut(); },
@@ -1065,7 +1070,10 @@ function renderPlay() {
   const pct = (sess.i / sess.deck.length) * 100;
   const title = m === 'juf' ? '🙋 Juf vraagt!' : m === 'oral' ? '🎤 Mondelinge toets' : m === 'voice' ? '🎤 Hardop zeggen' : '🧘 Rustig oefenen';
   const boxText = sess.status === 'reveal' ? qAns(q) : sess.input || '?';
-  const qHtml = `<div class="question">${isDiv(q)
+  const pmc = q[2] === 'p' ? '#17b3a6' : '#ff8a3d';
+  const qHtml = `<div class="question">${isPM(q)
+    ? `<span style="color:${pmc}">${a}</span><span class="x">${q[2] === 'p' ? '+' : '−'}</span><span style="color:${pmc}">${t}</span>`
+    : isDiv(q)
     ? `<span style="color:${color(t)}">${a * t}</span><span class="x">:</span><span style="color:${color(t)}">${t}</span>`
     : `<span style="color:${color(t)}">${a}</span><span class="x">×</span><span style="color:${color(t)}">${t}</span>`}<span class="x">=</span>
     <span class="answer-box ${sess.input ? 'filled' : ''}" id="box">${boxText}</span></div>`;
@@ -1282,9 +1290,9 @@ function nextQuestion() {
 function endSession() {
   touchStreak();
   const score = sess.results.filter((r) => r.ok).length;
-  const wrong = sess.results.filter((r) => !r.ok).map((r) => (r.op === 'd' ? [r.a, r.t, 'd'] : [r.a, r.t]));
+  const wrong = sess.results.filter((r) => !r.ok).map((r) => toQ(r.a, r.t, r.op));
   const s = sess;
-  const again = () => (s.mode === 'juf' ? go('jufIntro', { tables: s.tables, level: s.level }) : startSession({ mode: s.mode, tables: s.tables, pool: s.pool, n: s.deck.length, level: s.level }));
+  const again = () => (s.mode === 'juf' ? go('jufIntro', { tables: s.tables, level: s.level, pool: s.pool }) : startSession({ mode: s.mode, tables: s.tables, pool: s.pool, n: s.deck.length, level: s.level }));
   if (s.mode === 'oral') {
     finishTest({ kind: 'mondeling', score, total: s.deck.length, wrong, secs: Math.round((Date.now() - s.started) / 1000), tables: s.tables, again });
     return;
